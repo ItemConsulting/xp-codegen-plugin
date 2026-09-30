@@ -112,7 +112,6 @@ We can then run the `./gradlew generateTypeScript` task, which will generate a n
 **.xp-codegen/cms/content-types/article/index.d.ts** with the following content:
 
 ```typescript
-// ⚠ Generated source files should not be edited. The changes will be lost when sources are regenerated.
 export type Article = {
   /**
    * Title of the article
@@ -131,7 +130,6 @@ export type Article = {
 The following configuration options can be used:
 
   * *singleQuote* (`boolean`) – If `true` all `"` in output will be replaced with `'`.
-  * *prependText* (`string`) – Code to prepend to all the generated code files. By default this is the WARNING-text.
   * *declareGlobals* (`boolean`) – If `true` the parts, pages, layouts and mixins are added to the global interfaces
     `XpPartMap`, `XpPageMap`, `XpLayoutMap` and `XpMixin`. The default is `false`, since `@enonic-types/core` 8 declares
     these as type aliases that can't be extended.
@@ -139,14 +137,9 @@ The following configuration options can be used:
 ```groovy
 generateTypeScript {
   singleQuote = true
-  prependText = "// This is a different message"
   declareGlobals = true
 }
 ```
-
-> **Note**
-> You can use `prependText` to give instructions to the e.g. the linter. If you add
-`/* eslint-disable prettier/prettier */` you can stop [eslint](https://eslint.org/) from processing the generated files.
 
 The `appName` property of the project (usually set in *gradle.properties*) is used as the key in the maps of content
 types, parts, pages, layouts and mixins.

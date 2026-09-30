@@ -72,14 +72,13 @@ class GenerateCodeSnapshotTest {
   }
 
   @Test
-  fun `use single quotes and custom prepend text`() {
+  fun `use single quotes`() {
     assertSnapshot(
       "options",
       buildScript =
         """
         generateTypeScript {
           singleQuote = true
-          prependText = "/* eslint-disable */"
         }
         """.trimIndent(),
     )

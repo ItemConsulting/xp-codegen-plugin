@@ -58,12 +58,6 @@ abstract class GenerateTypeScriptTask : DefaultTask() {
   abstract val singleQuote: Property<Boolean>
 
   /**
-   * Text added to the top of every generated file
-   */
-  @get:Input
-  abstract val prependText: Property<String>
-
-  /**
    * If true, the parts, pages, layouts and mixins are added to the global interfaces "XpPartMap", "XpPageMap",
    * "XpLayoutMap" and "XpMixin"
    */
@@ -112,7 +106,7 @@ abstract class GenerateTypeScriptTask : DefaultTask() {
           logger.warn("Can't read .editorconfig for ${targetFile.toURI()}, so the default indentation is used: ${it.message}")
           DEFAULT_INDENT_UNIT
         }
-      val content = applyOutputOptions(file.render(indentUnit), prependText.get(), singleQuote.get())
+      val content = applyOutputOptions(file.render(indentUnit), singleQuote.get())
 
       targetFile.parentFile.mkdirs()
       targetFile.writeText(content, Charsets.UTF_8)

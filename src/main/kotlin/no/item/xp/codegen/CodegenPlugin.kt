@@ -9,9 +9,6 @@ import org.gradle.plugins.ide.idea.IdeaPlugin
 import org.gradle.plugins.ide.idea.model.IdeaModel
 import java.io.File
 
-const val DEFAULT_PREPEND_TEXT =
-  "// ⚠ Generated source files should not be edited. The changes will be lost when sources are regenerated."
-
 abstract class CodegenPlugin : Plugin<Project> {
   override fun apply(project: Project) {
     project.plugins.withType(JavaPlugin::class.java) {
@@ -29,7 +26,6 @@ abstract class CodegenPlugin : Plugin<Project> {
             project.provider { findEditorConfigFileCandidates(projectDirectory.asFile).filter { it.isFile } },
           )
           task.singleQuote.convention(false)
-          task.prependText.convention(DEFAULT_PREPEND_TEXT)
           task.declareGlobals.convention(false)
           task.appName.convention(project.providers.gradleProperty("appName"))
           task.outputDirectory.convention(outputDirectory)
