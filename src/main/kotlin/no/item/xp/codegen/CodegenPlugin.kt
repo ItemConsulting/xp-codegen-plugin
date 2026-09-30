@@ -25,7 +25,6 @@ abstract class CodegenPlugin : Plugin<Project> {
           task.editorConfigFiles.from(
             project.provider { findEditorConfigFileCandidates(projectDirectory.asFile).filter { it.isFile } },
           )
-          task.singleQuote.convention(false)
           task.declareGlobals.convention(false)
           task.appName.convention(project.providers.gradleProperty("appName"))
           task.outputDirectory.convention(outputDirectory)

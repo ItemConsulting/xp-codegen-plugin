@@ -5,7 +5,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.assertEquals
 
-class IndentationTest {
+class EditorConfigTest {
   @TempDir
   lateinit var projectDir: File
 
@@ -20,7 +20,9 @@ class IndentationTest {
     File(directory, ".editorconfig").writeText(content.trimIndent())
   }
 
-  private fun resolve(): String? = IndentationResolver().resolveIndentUnit(generatedFile.toPath()).getOrNull()
+  private fun resolveStyle(): OutputStyle? = EditorConfigResolver().resolveOutputStyle(generatedFile.toPath()).getOrNull()
+
+  private fun resolve(): String? = resolveStyle()?.indentUnit
 
   @Test
   fun `use two spaces without indentation settings`() {
@@ -124,5 +126,45 @@ class IndentationTest {
     )
 
     assertEquals("\t", resolve())
+  }
+
+  @Test
+  fun `use double quotes without quote type`() {
+    editorConfig(projectDir, "root = true")
+
+    assertEquals(false, resolveStyle()?.singleQuote)
+  }
+
+  @Test
+  fun `use single quotes`() {
+    editorConfig(
+      projectDir,
+      """
+      root = true
+
+      [*.ts]
+      quote_type = single
+      """,
+    )
+
+    assertEquals(true, resolveStyle()?.singleQuote)
+  }
+
+  @Test
+  fun `use double quotes when quote type is not single`() {
+    editorConfig(
+      projectDir,
+      """
+      root = true
+
+      [*]
+      quote_type = single
+
+      [*.ts]
+      quote_type = auto
+      """,
+    )
+
+    assertEquals(false, resolveStyle()?.singleQuote)
   }
 }

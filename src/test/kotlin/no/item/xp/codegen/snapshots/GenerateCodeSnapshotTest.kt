@@ -72,16 +72,8 @@ class GenerateCodeSnapshotTest {
   }
 
   @Test
-  fun `use single quotes`() {
-    assertSnapshot(
-      "options",
-      buildScript =
-        """
-        generateTypeScript {
-          singleQuote = true
-        }
-        """.trimIndent(),
-    )
+  fun `use quote type from editorconfig`() {
+    assertSnapshot("single-quote")
   }
 
   @Test
@@ -118,13 +110,13 @@ class GenerateCodeSnapshotTest {
 
   @Test
   fun `remove types of removed descriptors`() {
-    createRunner("options").build()
+    createRunner("single-quote").build()
     File(projectDir, "src/main/resources/cms/content-types/article").deleteRecursively()
     File(projectDir, "src/main/resources/cms/parts/new-part/new-part.yaml")
       .apply { parentFile.mkdirs() }
       .writeText("kind: \"Part\"\ntitle: \"New part\"\n")
 
-    createRunner("options", setup = false).build()
+    createRunner("single-quote", setup = false).build()
 
     assertEquals(
       listOf("cms/parts/index.d.ts", "cms/parts/new-part/index.d.ts"),

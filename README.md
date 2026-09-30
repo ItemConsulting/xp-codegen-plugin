@@ -129,14 +129,12 @@ export type Article = {
 
 The following configuration options can be used:
 
-  * *singleQuote* (`boolean`) – If `true` all `"` in output will be replaced with `'`.
   * *declareGlobals* (`boolean`) – If `true` the parts, pages, layouts and mixins are added to the global interfaces
     `XpPartMap`, `XpPageMap`, `XpLayoutMap` and `XpMixin`. The default is `false`, since `@enonic-types/core` 8 declares
     these as type aliases that can't be extended.
 
 ```groovy
 generateTypeScript {
-  singleQuote = true
   declareGlobals = true
 }
 ```
@@ -144,14 +142,17 @@ generateTypeScript {
 The `appName` property of the project (usually set in *gradle.properties*) is used as the key in the maps of content
 types, parts, pages, layouts and mixins.
 
-### Indentation
+### Indentation and quotes
 
 The generated files are indented according to the `indent_style` and `indent_size` in the
 [.editorconfig](https://editorconfig.org/) files of the project. Without an *.editorconfig* file, two spaces are used.
 
+If `quote_type` is `single`, all `"` in the generated files are replaced with `'`.
+
 ```ini
 [*.ts]
 indent_style = tab
+quote_type = single
 ```
 
 ### IntelliJ IDEA

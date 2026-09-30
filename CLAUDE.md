@@ -58,9 +58,9 @@ Other things that span several files:
 
 - **Errors** use Arrow `Either` with the sealed `CodegenError`. Use `mapOrAccumulate` or other accumulation so one
   invalid descriptor doesn't hide errors in the others.
-- **Indentation** is resolved per output file with ec4j, so `GeneratedFile.render` takes the indent unit as a
-  parameter and renders lazily. Renderers write through `CodeWriter`. `singleQuote` is applied afterwards to the
-  rendered string (`OutputOptions.kt`).
+- **Indentation and quotes** are resolved per output file with ec4j (`render/EditorConfig.kt`), so
+  `GeneratedFile.render` takes the indent unit as a parameter and renders lazily. Renderers write through `CodeWriter`.
+  `quote_type = single` is applied afterwards to the rendered string (`OutputOptions.kt`).
 - **Form fragments** used as the only item of a set are rendered as `import("<relative path>/cms/form-fragments/<name>")`
   references instead of being inlined; the relative path comes from `resolveFragmentsImportPath`.
 - **JSON schemas** are not in the repo. The `extractXpSchemas` build task pulls them from

@@ -2,8 +2,8 @@ package no.item.xp.codegen
 
 import arrow.core.getOrElse
 import no.item.xp.codegen.descriptor.collectDescriptorSources
-import no.item.xp.codegen.render.DEFAULT_INDENT_UNIT
-import no.item.xp.codegen.render.IndentationResolver
+import no.item.xp.codegen.render.EditorConfigResolver
+import no.item.xp.codegen.render.OutputStyle
 import no.item.xp.codegen.render.applyOutputOptions
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
@@ -45,17 +45,11 @@ abstract class GenerateTypeScriptTask : DefaultTask() {
   abstract val includedJars: ConfigurableFileCollection
 
   /**
-   * The ".editorconfig" files that decide the indentation of the generated files
+   * The ".editorconfig" files that decide the indentation and the quotes of the generated files
    */
   @get:InputFiles
   @get:PathSensitive(PathSensitivity.ABSOLUTE)
   abstract val editorConfigFiles: ConfigurableFileCollection
-
-  /**
-   * If true, all double quotes in the generated files are replaced with single quotes
-   */
-  @get:Input
-  abstract val singleQuote: Property<Boolean>
 
   /**
    * If true, the parts, pages, layouts and mixins are added to the global interfaces "XpPartMap", "XpPageMap",
@@ -97,16 +91,16 @@ abstract class GenerateTypeScriptTask : DefaultTask() {
 
     deleteGeneratedFiles(outputDir)
 
-    val indentationResolver = IndentationResolver()
+    val editorConfigResolver = EditorConfigResolver()
 
     generation.files.forEach { file ->
       val targetFile = File(outputDir, file.path)
-      val indentUnit =
-        indentationResolver.resolveIndentUnit(targetFile.toPath()).getOrElse {
-          logger.warn("Can't read .editorconfig for ${targetFile.toURI()}, so the default indentation is used: ${it.message}")
-          DEFAULT_INDENT_UNIT
+      val style =
+        editorConfigResolver.resolveOutputStyle(targetFile.toPath()).getOrElse {
+          logger.warn("Can't read .editorconfig for ${targetFile.toURI()}, so the default formatting is used: ${it.message}")
+          OutputStyle()
         }
-      val content = applyOutputOptions(file.render(indentUnit), singleQuote.get())
+      val content = applyOutputOptions(file.render(style.indentUnit), style.singleQuote)
 
       targetFile.parentFile.mkdirs()
       targetFile.writeText(content, Charsets.UTF_8)
