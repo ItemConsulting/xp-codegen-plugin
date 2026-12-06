@@ -50,7 +50,8 @@ class CodeWriter(
     }
 
   /**
-   * Writes a JSDoc comment. Nothing is written if [text] has no content.
+   * Writes a JSDoc comment. Nothing is written if [text] has no content. A "*" followed by "/" in
+   * [text] is written with a backslash between them, so it doesn't end the comment.
    */
   fun comment(text: String?): CodeWriter =
     apply {
@@ -63,7 +64,8 @@ class CodeWriter(
 
       if (lines.isNotEmpty()) {
         line("/**")
-        lines.forEach { line(" * $it") }
+        // "*/" would end the comment
+        lines.forEach { line(" * ${it.replace("*/", "*\\/")}") }
         line(" */")
       }
     }

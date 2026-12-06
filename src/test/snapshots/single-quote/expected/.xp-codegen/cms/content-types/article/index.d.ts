@@ -13,4 +13,9 @@ export type Article = {
    * Hyphenated field
    */
   'my-hyphenated-field'?: string;
+
+  /**
+   * Tone *\/ with "quotes" and don't
+   */
+  tone?: 'don\'t' | 'say "hi"' | 'back\\slash';
 };

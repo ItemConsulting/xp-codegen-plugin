@@ -36,6 +36,16 @@ class TypeScriptNamesTest {
   }
 
   @Test
+  fun `escape quotes and backslashes in string literals`() {
+    assertEquals("\"say \\\"hi\\\"\" | \"don't\" | \"a\\\\b\"", joinOptionList(listOf("say \"hi\"", "don't", "a\\b")))
+  }
+
+  @Test
+  fun `escape control characters in string literals`() {
+    assertEquals("\"a\\nb\\tc\\u0001\"", stringLiteral("a\nb\tc\u0001"))
+  }
+
+  @Test
   fun `create an empty union`() {
     assertEquals("never", joinOptionList(emptyList()))
   }

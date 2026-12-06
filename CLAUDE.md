@@ -32,10 +32,11 @@ Kotlin 2.2, so don't use newer Kotlin standard library APIs.
 The pipeline is split so that everything except file I/O at the edges is pure and testable without Gradle.
 
 1. **`CodegenPlugin`** registers `generateTypeScript` when the `java` plugin is applied. Inputs are the `main`
-   resources, jars in the `include` configuration and candidate `.editorconfig` files (project dir and its parents,
-   plus `.xp-codegen/.editorconfig`). Output defaults to `.xp-codegen/`. It also applies the `idea` plugin and adds the
+   resources, jars in the `include` configuration and the `.editorconfig` files that apply to the output directory
+   (in it, under it and in its parents). Output defaults to `.xp-codegen/`. It also applies the `idea` plugin and adds the
    output directory to the module's `sourceDirs` and `generatedSourceDirs`, so IntelliJ IDEA warns against editing the
-   generated files.
+   generated files. Then it registers `initTsConfig`, which `generateTypeScript` depends on and `processResources`
+   must run after.
 2. **`GenerateTypeScriptTask`** collects descriptor sources, calls `generate()`, fails the build with all error
    messages, deletes previously generated `.d.ts` files, then writes each file.
 3. **`collectDescriptorSources`** (`descriptor/`) turns resource files and jar entries into `DescriptorSource`s.
@@ -53,6 +54,15 @@ The pipeline is split so that everything except file I/O at the edges is pure an
    - render (`render/`): `renderTypeModel` for most kinds, `renderSiteConfig` (global `XP.SiteConfig`) for
      `cms/cms.yaml`, and index files per kind (`IndexRenderer`) with maps keyed by `appName`
 5. Missing form fragments are ignored with a warning, not an error.
+   Schema violations are warnings for jar descriptors, and for project descriptors when `failOnSchemaViolations` is
+   false. Invalid descriptors are left out of the later steps, which still run, so their errors are reported together.
+6. **`InitTsConfigTask`** adds the paths of the output directory to `include`, `compilerOptions.rootDirs` and
+   `compilerOptions.paths["/*"]` in `src/main/resources/tsconfig.json` (`tsConfigRequirements`), or creates the file
+   with those and an XP baseline modelled on Enonic's starter-ts (`tsConfigBaseline`). `updateTsConfig`
+   (`tsconfig/`) is pure: `parseJsonc` keeps the source offsets of every value, so missing entries are inserted as text
+   and comments and formatting survive. Problems in the file are warnings, never build failures. The task reads the
+   output directory and its own file with `locationOnly`, because the providers would otherwise add task dependencies
+   (a cycle).
 
 Other things that span several files:
 
@@ -60,7 +70,9 @@ Other things that span several files:
   invalid descriptor doesn't hide errors in the others.
 - **Indentation and quotes** are resolved per output file with ec4j (`render/EditorConfig.kt`), so
   `GeneratedFile.render` takes the indent unit as a parameter and renders lazily. Renderers write through `CodeWriter`.
-  `quote_type = single` is applied afterwards to the rendered string (`OutputOptions.kt`).
+  `quote_type = single` is applied afterwards to the rendered string (`OutputOptions.kt`), which only changes
+  string literals and skips comments. Write every string literal with text from descriptors through `stringLiteral`, so it is
+  escaped.
 - **Form fragments** used as the only item of a set are rendered as `import("<relative path>/cms/form-fragments/<name>")`
   references instead of being inlined; the relative path comes from `resolveFragmentsImportPath`.
 - **JSON schemas** are not in the repo. The `extractXpSchemas` build task pulls them from

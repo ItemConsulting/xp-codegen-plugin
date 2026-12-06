@@ -59,6 +59,13 @@ abstract class GenerateTypeScriptTask : DefaultTask() {
   abstract val declareGlobals: Property<Boolean>
 
   /**
+   * If false, descriptors in the project that don't match the JSON schemas of XP are warnings instead of errors. They
+   * are always warnings for descriptors in [includedJars].
+   */
+  @get:Input
+  abstract val failOnSchemaViolations: Property<Boolean>
+
+  /**
    * The name of the application, used in the keys of the global maps
    */
   @get:Input
@@ -79,7 +86,7 @@ abstract class GenerateTypeScriptTask : DefaultTask() {
     }
 
     val sources = collectDescriptorSources(resourceFiles, includedJars.files)
-    val settings = GenerationSettings(appName.orNull, declareGlobals.get())
+    val settings = GenerationSettings(appName.orNull, declareGlobals.get(), failOnSchemaViolations.get())
 
     val generation =
       generate(sources, settings).fold(

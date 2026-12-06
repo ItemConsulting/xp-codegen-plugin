@@ -152,7 +152,7 @@ private fun CodeWriter.optionSetField(
       line("| {")
       indent(2) {
         comment("Selected")
-        line("_selected: \"${option.name}\";")
+        line("_selected: ${stringLiteral(option.name)};")
         line()
         comment(option.comment)
         optionValue(option, fragmentsImportPath)

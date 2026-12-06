@@ -105,14 +105,14 @@ private fun CodeWriter.descriptorEntries(
   names: List<String>,
   appName: String,
 ) {
-  names.forEach { name -> line("\"$appName:$name\": ${getTypeName(name)};") }
+  names.forEach { name -> line("${stringLiteral("$appName:$name")}: ${getTypeName(name)};") }
 }
 
 private fun CodeWriter.mixinEntries(
   names: List<String>,
   appName: String,
 ) {
-  block("\"${appName.replace('.', '-')}\"?: {", "};") {
+  block("${stringLiteral(appName.replace('.', '-'))}?: {", "};") {
     names.forEach { name -> line("${escapeName(name)}?: ${getTypeName(name)};") }
   }
 }

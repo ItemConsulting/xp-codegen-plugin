@@ -21,3 +21,14 @@ form:
   - type: "TextLine"
     name: "my-hyphenated-field"
     label: "Hyphenated field"
+
+  - type: "RadioButton"
+    name: "tone"
+    label: "Tone */ with \"quotes\" and don't"
+    options:
+      - value: "don't"
+        label: "Don't"
+      - value: "say \"hi\""
+        label: "Say hi"
+      - value: "back\\slash"
+        label: "Backslash"

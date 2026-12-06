@@ -7,6 +7,7 @@ import arrow.core.raise.either
 import arrow.core.toNonEmptyListOrNull
 import no.item.xp.codegen.descriptor.DescriptorKind
 import no.item.xp.codegen.descriptor.DescriptorSource
+import no.item.xp.codegen.descriptor.FileDescriptorSource
 import no.item.xp.codegen.form.FormItem
 import no.item.xp.codegen.form.readForm
 import no.item.xp.codegen.parse.FormFragmentDescriptor
@@ -28,6 +29,11 @@ import no.item.xp.codegen.yaml.readYaml
 data class GenerationSettings(
   val appName: String?,
   val declareGlobals: Boolean,
+  /**
+   * If false, schema violations in the project's descriptors are warnings. They are always warnings for descriptors in
+   * jars, which can't be fixed in the project.
+   */
+  val failOnSchemaViolations: Boolean = true,
 )
 
 /**
@@ -57,14 +63,22 @@ fun generate(
   settings: GenerationSettings,
 ): Either<NonEmptyList<CodegenError>, Generation> =
   either {
-    val descriptors =
-      sources
-        .mapOrAccumulate { source ->
+    val schemaWarnings = mutableListOf<String>()
+    // The invalid descriptors are left out, and the rest are checked too, so all the errors are reported at once
+    val readResults =
+      sources.map { source ->
+        either {
           val text = Either.catch { source.readText() }.mapLeft { InvalidYaml(source.relativePath, it.toString()) }.bind()
           val node = readYaml(source.relativePath, text).bind()
-          SchemaValidator.validate(source.kind, source.relativePath, node).bind()
+          SchemaValidator.validate(source.kind, source.relativePath, node).onLeft { violation ->
+            if (settings.failOnSchemaViolations && source is FileDescriptorSource) raise(violation)
+            schemaWarnings += "${violation.message}\nTypes are generated for it anyway."
+          }
           ParsedDescriptor(source, readForm(node))
-        }.bind()
+        }
+      }
+    val readErrors = readResults.mapNotNull { it.leftOrNull() }
+    val descriptors = readResults.mapNotNull { it.getOrNull() }
 
     val resolvedFragments =
       resolveFormFragments(
@@ -93,11 +107,11 @@ fun generate(
           }
         }
 
-    (resolvedFragments.errors + typeFiles.leftOrNull().orEmpty()).toNonEmptyListOrNull()?.let { raise(it) }
+    (readErrors + resolvedFragments.errors + typeFiles.leftOrNull().orEmpty()).toNonEmptyListOrNull()?.let { raise(it) }
 
     Generation(
       files = typeFiles.getOrNull().orEmpty() + createIndexFiles(descriptors, settings),
-      warnings = findMissingFragmentWarnings(descriptors, fragments),
+      warnings = schemaWarnings + findMissingFragmentWarnings(descriptors, fragments),
     )
   }
 
@@ -105,7 +119,8 @@ private fun createIndexFiles(
   descriptors: List<ParsedDescriptor>,
   settings: GenerationSettings,
 ): List<GeneratedFile> {
-  val (appName, declareGlobals) = settings
+  val appName = settings.appName
+  val declareGlobals = settings.declareGlobals
 
   fun namesOf(kind: DescriptorKind) =
     descriptors

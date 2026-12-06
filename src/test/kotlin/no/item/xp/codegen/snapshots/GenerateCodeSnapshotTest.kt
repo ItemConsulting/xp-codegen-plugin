@@ -1,6 +1,7 @@
 package no.item.xp.codegen.snapshots
 
 import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.function.Executable
@@ -122,6 +123,18 @@ class GenerateCodeSnapshotTest {
       listOf("cms/parts/index.d.ts", "cms/parts/new-part/index.d.ts"),
       readFiles(projectDir, GENERATED_PATHS).keys.map { it.removePrefix(".xp-codegen/") }.sorted(),
     )
+  }
+
+  @Test
+  fun `rerun when an editorconfig is added to a custom output directory`() {
+    val buildScript = "generateTypeScript { outputDirectory = layout.projectDirectory.dir(\"generated/types\") }"
+    createRunner("basic", buildScript = buildScript).build()
+    File(projectDir, "generated/types/.editorconfig").writeText("[*.ts]\nindent_style = tab\n")
+
+    val result = createRunner("basic", setup = false).build()
+
+    assertEquals(TaskOutcome.SUCCESS, result.task(":generateTypeScript")?.outcome)
+    assertContains(File(projectDir, "generated/types/cms/content-types/sets/index.d.ts").readText(), "\n\t")
   }
 
   private fun assertSnapshot(

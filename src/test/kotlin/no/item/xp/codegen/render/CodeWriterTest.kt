@@ -76,6 +76,11 @@ class CodeWriterTest {
   }
 
   @Test
+  fun `keep a comment open when the text contains the end of a comment`() {
+    assertEquals("/**\n * Width *\\/ height\n */\n", CodeWriter().comment("Width */ height").toString())
+  }
+
+  @Test
   fun `render no comment`() {
     assertEquals("", CodeWriter().comment(null).toString())
     assertEquals("", CodeWriter().comment(" \n ").toString())

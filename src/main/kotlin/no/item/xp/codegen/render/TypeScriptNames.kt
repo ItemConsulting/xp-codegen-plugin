@@ -21,7 +21,27 @@ fun getTypeName(name: String): String {
       .joinToString("") { part -> part.replaceFirstChar { it.titlecase(Locale.ROOT) } }
 }
 
-fun escapeName(name: String): String = if (name.contains('-')) "\"$name\"" else name
+fun escapeName(name: String): String = if (name.contains('-')) stringLiteral(name) else name
+
+/**
+ * Returns [value] as a double-quoted TypeScript string literal, with the characters that need it escaped. Every string
+ * literal in the generated code must be written with this, so [applyOutputOptions] can change the quotes.
+ */
+fun stringLiteral(value: String): String =
+  buildString {
+    append('"')
+    value.forEach { char ->
+      when (char) {
+        '"' -> append("\\\"")
+        '\\' -> append("\\\\")
+        '\n' -> append("\\n")
+        '\r' -> append("\\r")
+        '\t' -> append("\\t")
+        else -> if (char < ' ') append("\\u%04x".format(char.code)) else append(char)
+      }
+    }
+    append('"')
+  }
 
 /**
  * Returns a union of string literals. An empty union is "never".
@@ -30,7 +50,7 @@ fun joinOptionList(optionList: List<String>): String =
   if (optionList.isEmpty()) {
     "never"
   } else {
-    optionList.distinct().joinToString(" | ") { "\"$it\"" }
+    optionList.distinct().joinToString(" | ") { stringLiteral(it) }
   }
 
 /**

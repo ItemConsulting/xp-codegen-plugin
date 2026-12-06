@@ -5,6 +5,7 @@ import org.gradle.api.Project
 import org.gradle.api.plugins.BasePlugin
 import org.gradle.api.plugins.JavaPlugin
 import org.gradle.api.tasks.SourceSetContainer
+import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.plugins.ide.idea.IdeaPlugin
 import org.gradle.plugins.ide.idea.model.IdeaModel
 import java.io.File
@@ -22,13 +23,46 @@ abstract class CodegenPlugin : Plugin<Project> {
           task.description = "Generates TypeScript types based on the YAML descriptors of the application"
           task.resourceDirectories.from(sourceSets.named("main").map { it.resources.sourceDirectories })
           task.includedJars.from(project.configurations.matching { it.name == "include" && it.isCanBeResolved })
+          // The ".editorconfig" files that ec4j reads for the generated files: in the output directory, the directories
+          // under it and its parents. Only the location, because the output would make the task depend on itself.
+          val outputLocation = task.outputDirectory.locationOnly
           task.editorConfigFiles.from(
-            project.provider { findEditorConfigFileCandidates(projectDirectory.asFile).filter { it.isFile } },
+            outputLocation.map { dir ->
+              dir.asFile.parentFile
+                ?.let(::findEditorConfigFilesAbove)
+                .orEmpty()
+            },
+            outputLocation.map { dir -> dir.asFileTree.matching { it.include("**/.editorconfig") } },
           )
           task.declareGlobals.convention(false)
-          task.appName.convention(project.providers.gradleProperty("appName"))
+          task.failOnSchemaViolations.convention(true)
+          // Not "providers.gradleProperty", which doesn't see "gradle.properties" of subprojects or "ext.appName"
+          task.appName.convention(project.findProperty("appName")?.toString())
           task.outputDirectory.convention(outputDirectory)
         }
+
+      val initTsConfig =
+        project.tasks.register("initTsConfig", InitTsConfigTask::class.java) { task ->
+          task.group = BasePlugin.BUILD_GROUP
+          task.description = "Adds the paths of the generated TypeScript types to src/main/resources/tsconfig.json"
+          task.tsConfigFile.convention(projectDirectory.file("src/main/resources/tsconfig.json"))
+          task.projectDirectory.convention(projectDirectory)
+          // Only the location, because the output of "generateTypeScript" would make this task depend on it
+          task.generatedTypesDirectory.convention(generateTypeScript.flatMap { it.outputDirectory.locationOnly })
+          task.editorConfigFiles.from(
+            task.tsConfigFile.locationOnly.map { file -> findEditorConfigFilesAbove(file.asFile.parentFile).filter { it.isFile } },
+          )
+          val rootDirectory = project.rootDir
+          task.parentTsConfigFiles.from(
+            task.tsConfigFile.locationOnly.map { file -> findTsConfigFilesAbove(file.asFile.parentFile, rootDirectory) },
+          )
+        }
+
+      generateTypeScript.configure { it.dependsOn(initTsConfig) }
+      // "tsconfig.json" is in the resources, so it must be written before tasks that read them
+      project.tasks.withType(ProcessResources::class.java).configureEach { it.mustRunAfter(initTsConfig) }
+      val sourcesJarTaskName = sourceSets.named("main").get().sourcesJarTaskName
+      project.tasks.named { it == sourcesJarTaskName }.configureEach { it.mustRunAfter(initTsConfig) }
 
       // IntelliJ IDEA only reads the module of the "idea" plugin when the plugin is applied
       project.pluginManager.apply(IdeaPlugin::class.java)
@@ -56,8 +90,22 @@ private fun markAsGeneratedSources(
 }
 
 /**
- * Returns the ".editorconfig" files that can affect the generated files
+ * Returns the ".editorconfig" files in [directory] and its parents, which can affect a file in [directory]
  */
-private fun findEditorConfigFileCandidates(projectDirectory: File): List<File> =
-  listOf(File(projectDirectory, ".xp-codegen/.editorconfig")) +
-    generateSequence(projectDirectory.absoluteFile) { it.parentFile }.map { File(it, ".editorconfig") }
+private fun findEditorConfigFilesAbove(directory: File): List<File> =
+  generateSequence(directory.absoluteFile) { it.parentFile }.map { File(it, ".editorconfig") }.toList()
+
+/**
+ * Returns the "tsconfig.json" files in the parents of [directory], up to and including [rootDirectory], nearest first.
+ * They don't need to exist.
+ */
+private fun findTsConfigFilesAbove(
+  directory: File,
+  rootDirectory: File,
+): List<File> {
+  val root = rootDirectory.absoluteFile.toPath()
+  return generateSequence(directory.absoluteFile.parentFile) { it.parentFile }
+    .takeWhile { it.toPath().startsWith(root) }
+    .map { File(it, "tsconfig.json") }
+    .toList()
+}

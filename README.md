@@ -57,30 +57,45 @@ tasks.register('npmBuild', NpmTask) {
 }
 ```
 
-## Update *./tsconfig.json*
+## Setup of *tsconfig.json*
 
-By setting the `rootDirs` field in *tsconfig.json*, you can "overlay" the two directory structures over each other, and
-references to generated types becomes very natural.
-
-E.g if you have a content type in "**./src/main/resources/cms/content-types/article/article.yaml**", the generated
-TypeScript type for that content type can be imported from "**./cms/content-types/article**" (or alternatively from
-"**./cms/content-types**").
+The `initTsConfig` task runs before `generateTypeScript`, and makes sure that *src/main/resources/tsconfig.json* has the
+entries TypeScript needs to find the generated types. If the file has no `include`, it gets
+`"include": ["**/*", "../../../.xp-codegen/**/*.d.ts"]`, so the files TypeScript included before are still included.
+If the file doesn't exist, it is created with those entries and a baseline for XP projects.
 
 ```json
 {
+  "include": ["**/*.ts", "../../../.xp-codegen/**/*.d.ts"],
+  "exclude": ["**/*.d.ts", "assets/**/*.*"],
   "compilerOptions": {
-    ...
-
-    "rootDirs": [
-      "./src/main/resources",
-      "./.xp-codegen"
-    ]
-  },
-  "include": [
-    "./.xp-codegen/**/*",
-    "./src/main/resources/**/*"
-  ]
+    "target": "ES2015",
+    "lib": ["ES5"],
+    "rootDirs": [".", "../../../.xp-codegen"],
+    "paths": {
+      "/lib/xp/*": ["../../../node_modules/@enonic-types/lib-*"],
+      "/*": ["./*", "../../../.xp-codegen/*"]
+    },
+    "types": ["@enonic-types/global"],
+    "skipLibCheck": true,
+    "noEmit": true
+  }
 }
+```
+
+The file isn't created if a *tsconfig.json* in a directory above it (up to the root project) already applies to
+*src/main/resources*, e.g. one in the project directory. Then a warning tells you to add the entries to that file
+yourself.
+
+If the file has `extends`, the plugin doesn't add `include`, `compilerOptions.rootDirs` or `compilerOptions.paths` when
+they are missing, because TypeScript would then ignore the values in the extended file. A warning shows what to add, so
+you can add it together with the values from the extended file. Entries that are already in the file are updated as
+usual.
+
+To turn the task off, and manage *tsconfig.json* yourself:
+
+```groovy
+tasks.named("initTsConfig") { enabled = false }
 ```
 
 ## Examples
@@ -132,10 +147,15 @@ The following configuration options can be used:
   * *declareGlobals* (`boolean`) – If `true` the parts, pages, layouts and mixins are added to the global interfaces
     `XpPartMap`, `XpPageMap`, `XpLayoutMap` and `XpMixin`. The default is `false`, since `@enonic-types/core` 8 declares
     these as type aliases that can't be extended.
+  * *failOnSchemaViolations* (`boolean`) – If `false`, descriptors in the project that don't match the JSON schemas of
+    XP are reported as warnings, and types are generated for them anyway. The default is `true`, so they fail the
+    build. Descriptors in jars in the `include` configuration are always warnings, since they can't be fixed in the
+    project.
 
 ```groovy
 generateTypeScript {
   declareGlobals = true
+  failOnSchemaViolations = false
 }
 ```
 
@@ -147,7 +167,7 @@ types, parts, pages, layouts and mixins.
 The generated files are indented according to the `indent_style` and `indent_size` in the
 [.editorconfig](https://editorconfig.org/) files of the project. Without an *.editorconfig* file, two spaces are used.
 
-If `quote_type` is `single`, all `"` in the generated files are replaced with `'`.
+If `quote_type` is `single`, the string literals in the generated files use `'` instead of `"`.
 
 ```ini
 [*.ts]
