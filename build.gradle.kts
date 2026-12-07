@@ -11,7 +11,7 @@ plugins {
 }
 
 group = "no.item.xp.codegen"
-version = "3.0.0-SNAPSHOT"
+version = "3.0.0"
 
 // The version of Enonic XP that the JSON schemas for the descriptors are taken from
 val xpVersion = "8.0.4"

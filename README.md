@@ -1,6 +1,6 @@
 # Enonic XP Codegen plugin
 
-![build-test](https://github.com/ItemConsulting/xp-codegen-plugin/workflows/build-test/badge.svg?branch=main) [![PluginVersion](https://img.shields.io/maven-metadata/v.svg?label=gradle&metadataUrl=https://plugins.gradle.org/m2/no/item/xp/codegen/no.item.xp.codegen.gradle.plugin/maven-metadata.xml)](https://plugins.gradle.org/plugin/no.item.xp.codegen)
+[![build-test](https://github.com/ItemConsulting/xp-codegen-plugin/actions/workflows/build-test.yml/badge.svg?branch=main)](https://github.com/ItemConsulting/xp-codegen-plugin/actions/workflows/build-test.yml) [![PluginVersion](https://img.shields.io/maven-metadata/v.svg?label=gradle&metadataUrl=https://plugins.gradle.org/m2/no/item/xp/codegen/no.item.xp.codegen.gradle.plugin/maven-metadata.xml)](https://plugins.gradle.org/plugin/no.item.xp.codegen)
 
 This is a Gradle plugin for *Enonic XP 8 projects*. It requires at least **Gradle 9** running on **Java 25**.
 
