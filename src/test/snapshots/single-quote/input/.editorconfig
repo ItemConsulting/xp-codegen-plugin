@@ -1,0 +1,4 @@
+root = true
+
+[*.ts]
+quote_type = single
