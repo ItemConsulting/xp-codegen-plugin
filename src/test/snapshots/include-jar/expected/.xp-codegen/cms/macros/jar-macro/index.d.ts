@@ -2,5 +2,5 @@ export type JarMacro = {
   /**
    * Count
    */
-  count: string;
+  count?: string;
 };

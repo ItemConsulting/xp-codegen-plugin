@@ -11,9 +11,7 @@ the application resolves them without anyone setting up the configuration by han
 The plugin SHALL make sure that `src/main/resources/tsconfig.json` in the consuming project has these entries, where
 `<output>` is the relative path from `src/main/resources` to the output directory of `generateTypeScript`, written with
 forward slashes:
-- `include` has `"**/*.ts"` and `"<output>/**/*.d.ts"`. An existing file without `include` gets
-  `["**/*", "<output>/**/*.d.ts"]`, which keeps TypeScript's default of including every supported file (also `.tsx`,
-  `.mts` and `.cts`).
+- `include` has `"**/*"` and `"<output>/**/*.d.ts"`
 - `compilerOptions.rootDirs` has `"."` and `"<output>"`
 - `compilerOptions.paths["/*"]` has `"./*"` and `"<output>/*"`
 
@@ -36,7 +34,7 @@ directory. Indentation SHALL follow the applicable `.editorconfig` (2 spaces by 
 - **THEN** the file exists with this content:
   ```json
   {
-    "include": ["**/*.ts", "../../../.xp-codegen/**/*.d.ts"],
+    "include": ["**/*", "../../../.xp-codegen/**/*.d.ts"],
     "exclude": ["**/*.d.ts", "assets/**/*.*"],
     "compilerOptions": {
       "target": "ES2015",
@@ -76,7 +74,7 @@ way. A string that is already in the array SHALL NOT be added again.
 #### Scenario: Arrays exist with other values
 - **GIVEN** `"include": ["src/**/*.ts"]`
 - **WHEN** the plugin updates the file
-- **THEN** it is `"include": ["src/**/*.ts", "**/*.ts", "../../../.xp-codegen/**/*.d.ts"]`
+- **THEN** it is `"include": ["src/**/*.ts", "**/*", "../../../.xp-codegen/**/*.d.ts"]`
 
 #### Scenario: Fields are missing
 - **GIVEN** a `tsconfig.json` with `compilerOptions` that has `"strict": true` and no `rootDirs` or `paths`, and no `include`
@@ -103,6 +101,26 @@ way. A string that is already in the array SHALL NOT be added again.
 - **WHEN** the plugin updates the file
 - **THEN** those entries are not added, because they would replace the values in the extended file, and a warning for each tells what to add
 - **AND** required strings are still added to those entries that the file already has
+
+### Requirement: Keep the files TypeScript included
+The required `include` string SHALL be `"**/*"`, which TypeScript uses when there is no `include`, so `.tsx`, `.mts` and
+`.cts` files are included too. An `include` that has `"**/*.ts"`, which earlier versions of the plugin added, SHALL count
+as having `"**/*"`, so those files aren't changed.
+
+#### Scenario: No include
+- **GIVEN** an existing `tsconfig.json` without `include`
+- **WHEN** the plugin updates the file
+- **THEN** it has `"include": ["**/*", "../../../.xp-codegen/**/*.d.ts"]`
+
+#### Scenario: Created by an earlier version
+- **GIVEN** `"include": ["**/*.ts", "../../../.xp-codegen/**/*.d.ts"]` and the other required entries
+- **WHEN** the plugin updates the file
+- **THEN** the file is unchanged
+
+#### Scenario: Second run
+- **GIVEN** a `tsconfig.json` that the plugin created or completed
+- **WHEN** the plugin runs again
+- **THEN** the file is unchanged
 
 ### Requirement: Preserve the rest of an existing tsconfig.json
 When the plugin updates an existing `tsconfig.json`, it SHALL change only what it inserts. Comments, whitespace, key
@@ -159,6 +177,6 @@ the required entries nor the file have changed since it last ran.
 - **THEN** the types are generated and `tsconfig.json` is not created or changed
 
 #### Scenario: File edited after a run
-- **GIVEN** `initTsConfig` has run, and the user then removes `"**/*.ts"` from `include`
+- **GIVEN** `initTsConfig` has run, and the user then removes `"**/*"` from `include`
 - **WHEN** the user runs `generateTypeScript` again
-- **THEN** `initTsConfig` runs and adds `"**/*.ts"` again
+- **THEN** `initTsConfig` runs and adds `"**/*"` again

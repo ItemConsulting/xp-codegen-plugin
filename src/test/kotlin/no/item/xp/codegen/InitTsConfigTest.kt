@@ -23,7 +23,7 @@ private val BUILD_SCRIPT =
 private val EXPECTED_TSCONFIG =
   """
   {
-    "include": ["**/*.ts", "../../../.xp-codegen/**/*.d.ts"],
+    "include": ["**/*", "../../../.xp-codegen/**/*.d.ts"],
     "exclude": ["**/*.d.ts", "assets/**/*.*"],
     "compilerOptions": {
       "target": "ES2015",
@@ -70,15 +70,15 @@ class InitTsConfigTest {
   @Test
   fun `add entries again when the file is edited after a run`() {
     run("generateTypeScript")
-    tsConfigFile.writeText(tsConfigFile.readText().replace("\"**/*.ts\", ", ""))
+    tsConfigFile.writeText(tsConfigFile.readText().replace("\"**/*\", ", ""))
 
     val result = run("generateTypeScript")
 
     assertEquals(TaskOutcome.SUCCESS, result.task(":initTsConfig")?.outcome)
     assertEquals(
       EXPECTED_TSCONFIG.replace(
-        "[\"**/*.ts\", \"../../../.xp-codegen/**/*.d.ts\"]",
-        "[\"../../../.xp-codegen/**/*.d.ts\", \"**/*.ts\"]",
+        "[\"**/*\", \"../../../.xp-codegen/**/*.d.ts\"]",
+        "[\"../../../.xp-codegen/**/*.d.ts\", \"**/*\"]",
       ),
       tsConfigFile.readText(),
     )

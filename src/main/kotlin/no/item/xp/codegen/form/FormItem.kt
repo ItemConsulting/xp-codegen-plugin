@@ -13,7 +13,7 @@ data class Occurrences(
 )
 
 /**
- * An input. The configuration of the input type (e.g. "regexp" or "options") are properties of [properties].
+ * An input. The configuration of the input type (e.g. "options") are properties of [properties].
  */
 data class Input(
   val name: String?,

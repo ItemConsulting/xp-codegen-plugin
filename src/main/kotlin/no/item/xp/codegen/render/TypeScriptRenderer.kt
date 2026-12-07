@@ -3,11 +3,9 @@ package no.item.xp.codegen.render
 import no.item.xp.codegen.model.BooleanField
 import no.item.xp.codegen.model.Field
 import no.item.xp.codegen.model.NumberField
-import no.item.xp.codegen.model.NumberFieldWithValidation
 import no.item.xp.codegen.model.ObjectField
 import no.item.xp.codegen.model.OptionSetField
 import no.item.xp.codegen.model.StringField
-import no.item.xp.codegen.model.StringFieldWithValidation
 import no.item.xp.codegen.model.TypeModel
 import no.item.xp.codegen.model.UnionOfStringLiteralField
 import no.item.xp.codegen.model.UnknownField
@@ -21,8 +19,10 @@ fun renderTypeModel(
   indentUnit: String = DEFAULT_INDENT_UNIT,
 ): String =
   CodeWriter(indentUnit)
-    .apply { objectType("export type ${getTypeName(model.name)} = ", ";", model.fields, fragmentsImportPath) }
-    .toString()
+    .apply {
+      oneOrManyDeclaration(model.fields)
+      objectType("export type ${getTypeName(model.name)} = ", ";", model.fields, fragmentsImportPath)
+    }.toString()
 
 /**
  * Renders [model] as the global "XP.SiteConfig" interface
@@ -34,6 +34,7 @@ fun renderSiteConfig(
 ): String =
   CodeWriter(indentUnit)
     .apply {
+      oneOrManyDeclaration(model.fields)
       line("export type SiteConfig = XP.SiteConfig;")
       line()
       block("declare global {", "}") {
@@ -49,12 +50,41 @@ fun renderSiteConfig(
       }
     }.toString()
 
+/**
+ * XP stores a single value as the value itself, not as an array with one value. Repeated object types are written as
+ * "OneOrMany<{ ... }>", so the object type isn't written twice. Every declaration in a .d.ts file is exported unless
+ * the file has "export {}", which keeps OneOrMany out of the IDE's auto-imports.
+ */
+private fun CodeWriter.oneOrManyDeclaration(fields: List<Field>) {
+  if (usesOneOrMany(fields)) {
+    line("type OneOrMany<T> = Array<T> | T;")
+    line("export {};")
+    line()
+  }
+}
+
+private fun usesOneOrMany(fields: List<Field>): Boolean =
+  fields.any { field ->
+    when (field) {
+      is ObjectField -> field.isArray || usesOneOrMany(field.fields)
+      is OptionSetField -> (field.isArray && field.optionList.isNotEmpty()) || usesOneOrMany(field.optionList)
+      else -> false
+    }
+  }
+
+// E.g. 'Array<"a" | "b"> | "a" | "b"'
+private fun arrayOrSingle(type: String): String = "Array<$type> | $type"
+
+/**
+ * Imports the type from the fragment's own directory, not from the index, which leaves out fragments whose type names
+ * collide
+ */
 fun renderFragmentReference(
   fragmentName: String,
   fragmentsImportPath: String,
-): String = "import(\"$fragmentsImportPath\").${getTypeName(fragmentName)}"
+): String = "import(\"$fragmentsImportPath/$fragmentName\").${getTypeName(fragmentName)}"
 
-// E.g. 'import("../../form-fragments").Link & import("../../form-fragments").Seo'
+// E.g. 'import("../../form-fragments/link").Link & import("../../form-fragments/seo").Seo'
 fun renderFragmentReferences(
   fragmentNames: List<String>,
   fragmentsImportPath: String,
@@ -73,12 +103,8 @@ fun CodeWriter.field(
     comment(field.comment)
 
     when (field) {
-      is StringField,
-      is StringFieldWithValidation,
-      -> simpleField(field, "string")
-      is NumberField,
-      is NumberFieldWithValidation,
-      -> simpleField(field, "number")
+      is StringField -> simpleField(field, "string")
+      is NumberField -> simpleField(field, "number")
       is BooleanField -> simpleField(field, "boolean")
       is UnknownField -> simpleField(field, "unknown")
       is UnionOfStringLiteralField -> simpleField(field, joinOptionList(field.optionList))
@@ -115,7 +141,7 @@ private fun CodeWriter.simpleField(
   field: Field,
   type: String,
 ) {
-  line("${declaration(field)} ${if (field.isArray) "Array<$type> | $type" else type};")
+  line("${declaration(field)} ${if (field.isArray) arrayOrSingle(type) else type};")
 }
 
 private fun CodeWriter.objectField(
@@ -124,28 +150,32 @@ private fun CodeWriter.objectField(
 ) {
   if (field.fragmentNames.isNotEmpty()) {
     val type = renderFragmentReferences(field.fragmentNames, fragmentsImportPath)
-    line("${declaration(field)} ${if (field.isArray) "Array<$type>" else type};")
+    line("${declaration(field)} ${if (field.isArray) "OneOrMany<$type>" else type};")
   } else if (field.isArray) {
-    objectType("${declaration(field)} Array<", ">;", field.fields, fragmentsImportPath)
+    objectType("${declaration(field)} OneOrMany<", ">;", field.fields, fragmentsImportPath)
   } else {
     objectType("${declaration(field)} ", ";", field.fields, fragmentsImportPath)
   }
 }
 
 /**
- * Writes a union of the options. The "| " prefix takes one level of indentation, so the content of each option is
- * indented by two more levels.
+ * Writes a union of the options, and "Record<string, never>" for no selected option unless a selection is required.
+ * The "| " prefix takes one level of indentation, so the content of each option is indented by two more levels.
  */
 private fun CodeWriter.optionSetField(
   field: OptionSetField,
   fragmentsImportPath: String,
 ) {
+  // Without options, nothing can be selected. It is stored as an empty object, unless a selection is required.
   if (field.optionList.isEmpty()) {
-    simpleField(field, "never")
+    simpleField(field, if (field.isSelectionRequired) "never" else "Record<string, never>")
     return
   }
 
-  line(if (field.isArray) "${declaration(field)} Array<" else declaration(field))
+  line(if (field.isArray) "${declaration(field)} OneOrMany<" else declaration(field))
+
+  // The last member of the union ends the declaration, unless it is closed by ">;"
+  val end = if (field.isArray) "" else ";"
 
   indent {
     field.optionList.forEachIndexed { index, option ->
@@ -158,8 +188,12 @@ private fun CodeWriter.optionSetField(
         optionValue(option, fragmentsImportPath)
       }
       indent {
-        line(if (index == field.optionList.lastIndex && !field.isArray) "};" else "}")
+        line(if (index == field.optionList.lastIndex && field.isSelectionRequired) "}$end" else "}")
       }
+    }
+
+    if (!field.isSelectionRequired) {
+      line("| Record<string, never>$end")
     }
   }
 
@@ -172,12 +206,13 @@ private fun CodeWriter.multiSelectOptionSetField(
   field: OptionSetField,
   fragmentsImportPath: String,
 ) {
-  val open = if (field.isArray) "${declaration(field)} Array<{" else "${declaration(field)} {"
+  val open = if (field.isArray) "${declaration(field)} OneOrMany<{" else "${declaration(field)} {"
   val close = if (field.isArray) "}>;" else "};"
 
   block(open, close) {
     comment("Selected")
-    line("_selected: Array<${joinOptionList(field.optionList.map { it.name })}>;")
+    val selected = if (field.isSelectionRequired) "_selected:" else "_selected?:"
+    line("$selected ${arrayOrSingle(joinOptionList(field.optionList.map { it.name }))};")
 
     field.optionList.forEach { option ->
       line()
@@ -191,11 +226,10 @@ private fun CodeWriter.optionValue(
   option: ObjectField,
   fragmentsImportPath: String,
 ) {
-  val name = escapeName(option.name)
-
-  when {
-    option.fragmentNames.isNotEmpty() -> line("$name: ${renderFragmentReferences(option.fragmentNames, fragmentsImportPath)};")
-    option.fields.isNotEmpty() -> objectType("$name: ", ";", option.fields, fragmentsImportPath)
-    else -> line("$name: Record<string, unknown>;")
+  if (option.fragmentNames.isNotEmpty()) {
+    line("${declaration(option)} ${renderFragmentReferences(option.fragmentNames, fragmentsImportPath)};")
+  } else {
+    // An option without items is stored as an empty object
+    objectType("${declaration(option)} ", ";", option.fields, fragmentsImportPath)
   }
 }

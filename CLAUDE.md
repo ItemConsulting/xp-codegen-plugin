@@ -36,7 +36,8 @@ The pipeline is split so that everything except file I/O at the edges is pure an
    (in it, under it and in its parents). Output defaults to `.xp-codegen/`. It also applies the `idea` plugin and adds the
    output directory to the module's `sourceDirs` and `generatedSourceDirs`, so IntelliJ IDEA warns against editing the
    generated files. Then it registers `initTsConfig`, which `generateTypeScript` depends on and `processResources`
-   must run after.
+   must run after. `processResources` and the script tasks of the node-gradle plugin (found by class name, so there's no
+   dependency on that plugin) depend on `generateTypeScript`, so it runs in every build.
 2. **`GenerateTypeScriptTask`** collects descriptor sources, calls `generate()`, fails the build with all error
    messages, deletes previously generated `.d.ts` files, then writes each file.
 3. **`collectDescriptorSources`** (`descriptor/`) turns resource files and jar entries into `DescriptorSource`s.
@@ -50,12 +51,14 @@ The pipeline is split so that everything except file I/O at the edges is pure an
      keeps going after errors so all of them are reported
    - `parseTypeModel` → `model.TypeModel` / `Field`: a TypeScript-level model (string, number, union, object, option
      set…). Input type → field mapping is in `parse/ParseInput.kt`. Macros go through `toMacroModel`, which makes
-     every field a string.
+     number, boolean and unknown fields strings, and every field optional.
    - render (`render/`): `renderTypeModel` for most kinds, `renderSiteConfig` (global `XP.SiteConfig`) for
      `cms/cms.yaml`, and index files per kind (`IndexRenderer`) with maps keyed by `appName`
 5. Missing form fragments are ignored with a warning, not an error.
    Schema violations are warnings for jar descriptors, and for project descriptors when `failOnSchemaViolations` is
-   false. Invalid descriptors are left out of the later steps, which still run, so their errors are reported together.
+   false. Every other error in a jar descriptor is a warning too (`report` in `generate()`), and the descriptor is left
+   out; invalid jar form fragments are removed and the fragments resolved again, so project descriptors treat them as
+   missing. Invalid descriptors are left out of the later steps, which still run, so their errors are reported together.
 6. **`InitTsConfigTask`** adds the paths of the output directory to `include`, `compilerOptions.rootDirs` and
    `compilerOptions.paths["/*"]` in `src/main/resources/tsconfig.json` (`tsConfigRequirements`), or creates the file
    with those and an XP baseline modelled on Enonic's starter-ts (`tsConfigBaseline`). `updateTsConfig`
@@ -73,8 +76,16 @@ Other things that span several files:
   `quote_type = single` is applied afterwards to the rendered string (`OutputOptions.kt`), which only changes
   string literals and skips comments. Write every string literal with text from descriptors through `stringLiteral`, so it is
   escaped.
+- **Repeated values**: XP stores a single value as the value itself, not as an array, so repeated fields accept both:
+  `Array<T> | T` for inputs and `_selected`, and `OneOrMany<...>` for objects, declared at the top of the files that use
+  it (with `export {}`, so it isn't exported). Only selected options are stored, and an option set with no option
+  selected is stored as `{}` unless `selection.min` is 1 or more (`OptionSetField.isSelectionRequired`).
 - **Form fragments** used as the only item of a set are rendered as `import("<relative path>/cms/form-fragments/<name>")`
-  references instead of being inlined; the relative path comes from `resolveFragmentsImportPath`.
+  references instead of being inlined; the relative path comes from `resolveFragmentsImportPath`. They import the
+  fragment's own file, not the index.
+- **Type name collisions** (`my-part` and `myPart` → `MyPart`) are checked per indexed kind in `checkTypeNames`
+  (`Generator.kt`): an error if a project descriptor is involved, otherwise the first jar descriptor is exported and
+  the others are only in the maps (`IndexNames.notExported`).
 - **JSON schemas** are not in the repo. The `extractXpSchemas` build task pulls them from
   `com.enonic.xp:core-jsonschema:$xpVersion` (see `build.gradle.kts`) into `build/generated/xp-schemas` and bundles them
   as `no/item/xp/codegen/schemas/<kind>.json`. `DescriptorKind.schemaName` must match those file names. Bump

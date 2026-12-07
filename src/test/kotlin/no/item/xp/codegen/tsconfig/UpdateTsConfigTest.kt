@@ -19,7 +19,7 @@ class UpdateTsConfigTest {
     assertEquals(
       """
       {
-        "include": ["**/*.ts", "../../../.xp-codegen/**/*.d.ts"],
+        "include": ["**/*", "../../../.xp-codegen/**/*.d.ts"],
         "exclude": ["**/*.d.ts", "assets/**/*.*"],
         "compilerOptions": {
           "target": "ES2015",
@@ -45,7 +45,7 @@ class UpdateTsConfigTest {
     assertEquals(
       """
       {
-          "include": ["**/*.ts", "../../../.xp-codegen/**/*.d.ts"],
+          "include": ["**/*", "../../../.xp-codegen/**/*.d.ts"],
           "exclude": ["**/*.d.ts", "assets/**/*.*"],
           "compilerOptions": {
               "target": "ES2015",
@@ -107,7 +107,7 @@ class UpdateTsConfigTest {
     assertEquals(
       """
       {
-        "include": ["src/**/*.ts", "**/*.ts", "../../../.xp-codegen/**/*.d.ts"],
+        "include": ["src/**/*.ts", "**/*", "../../../.xp-codegen/**/*.d.ts"],
         "compilerOptions": {
           "rootDirs": [".", "../../../.xp-codegen"],
           "paths": {
@@ -179,6 +179,7 @@ class UpdateTsConfigTest {
     )
   }
 
+  // "**/*.ts" was added by earlier versions of the plugin, and is accepted instead of "**/*"
   @Test
   fun `leave the file unchanged if every entry is present`() {
     val result =
@@ -241,7 +242,7 @@ class UpdateTsConfigTest {
       {
           "include": [
               "src/**/*.ts", // sources
-              "**/*.ts",
+              "**/*",
               "../../../.xp-codegen/**/*.d.ts"
           ],
           "compilerOptions": {
@@ -275,7 +276,7 @@ class UpdateTsConfigTest {
     assertEquals(
       """
       {
-        "include": ["**/*.ts", "../../../.xp-codegen/**/*.d.ts"],
+        "include": ["**/*", "../../../.xp-codegen/**/*.d.ts"],
         "compilerOptions": {
           "rootDirs": [".", "../../../.xp-codegen"],
           "paths": {
@@ -330,7 +331,7 @@ class UpdateTsConfigTest {
     assertEquals(
       """
       {
-        "include": ["src/**/*.ts", "**/*.ts", "../../../.xp-codegen/**/*.d.ts"],
+        "include": ["src/**/*.ts", "**/*", "../../../.xp-codegen/**/*.d.ts"],
         "compilerOptions": {
           "rootDirs": [".", "../../../.xp-codegen"],
           "paths": {
@@ -462,7 +463,7 @@ class UpdateTsConfigTest {
     assertEquals(
       listOf(
         "Can't add \"include\" to $FILE_NAME, because it would replace the value in the file it extends. " +
-          "Add [\"**/*.ts\", \"../../../.xp-codegen/**/*.d.ts\"] to \"include\" yourself, together with the values from that file.",
+          "Add [\"**/*\", \"../../../.xp-codegen/**/*.d.ts\"] to \"include\" yourself, together with the values from that file.",
         "Can't add \"compilerOptions.rootDirs\" to $FILE_NAME, because it would replace the value in the file it extends. " +
           "Add [\".\", \"../../../.xp-codegen\"] to \"compilerOptions.rootDirs\" yourself, together with the values from that file.",
         "Can't add \"compilerOptions.paths\" to $FILE_NAME, because it would replace the value in the file it extends. " +
@@ -524,6 +525,14 @@ class UpdateTsConfigTest {
     assertEquals("../../../.xp-codegen", relativeOutputPath(resources, Path.of("/project/.xp-codegen")))
     assertEquals("../../../generated/types", relativeOutputPath(resources, Path.of("/project/generated/types")))
     assertEquals("generated", relativeOutputPath(resources, Path.of("/project/src/main/resources/generated")))
+  }
+
+  @Test
+  fun `leave a file unchanged that was created or completed in an earlier run`() {
+    listOf(null, "{}", """{"compilerOptions": {"strict": true}}""").forEach { content ->
+      val updated = requireNotNull(update(content))
+      assertNull(update(updated), "Changed again: $updated")
+    }
   }
 
   private fun update(

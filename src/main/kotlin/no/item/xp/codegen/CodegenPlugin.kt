@@ -2,6 +2,7 @@ package no.item.xp.codegen
 
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.Task
 import org.gradle.api.plugins.BasePlugin
 import org.gradle.api.plugins.JavaPlugin
 import org.gradle.api.tasks.SourceSetContainer
@@ -59,6 +60,22 @@ abstract class CodegenPlugin : Plugin<Project> {
         }
 
       generateTypeScript.configure { it.dependsOn(initTsConfig) }
+      // Generate the types in every build, before the resources are copied and before npm scripts type check or bundle
+      // the code
+      project.tasks.withType(ProcessResources::class.java).configureEach { it.dependsOn(generateTypeScript) }
+      project.plugins.withId("com.github.node-gradle.node") { nodePlugin ->
+        nodeRunTaskTypes(nodePlugin.javaClass.classLoader).forEach { type ->
+          project.tasks.withType(type).configureEach { task ->
+            // The install tasks extend the run tasks, but don't need the types
+            if (!task.javaClass.name
+                .removeSuffix("_Decorated")
+                .endsWith("InstallTask")
+            ) {
+              task.dependsOn(generateTypeScript)
+            }
+          }
+        }
+      }
       // "tsconfig.json" is in the resources, so it must be written before tasks that read them
       project.tasks.withType(ProcessResources::class.java).configureEach { it.mustRunAfter(initTsConfig) }
       val sourcesJarTaskName = sourceSets.named("main").get().sourcesJarTaskName
@@ -74,6 +91,26 @@ abstract class CodegenPlugin : Plugin<Project> {
     }
   }
 }
+
+/**
+ * The task types of the "com.github.node-gradle.node" plugin that run scripts or commands. They are loaded by name, so
+ * this plugin doesn't depend on that plugin. Types that don't exist in the applied version are skipped.
+ */
+private val NODE_RUN_TASK_TYPES =
+  setOf(
+    "com.github.gradle.node.task.NodeTask",
+    "com.github.gradle.node.npm.task.NpmTask",
+    "com.github.gradle.node.npm.task.NpxTask",
+    "com.github.gradle.node.yarn.task.YarnTask",
+    "com.github.gradle.node.pnpm.task.PnpmTask",
+    "com.github.gradle.node.bun.task.BunTask",
+    "com.github.gradle.node.bun.task.BunxTask",
+  )
+
+private fun nodeRunTaskTypes(classLoader: ClassLoader): List<Class<out Task>> =
+  NODE_RUN_TASK_TYPES.mapNotNull { name ->
+    runCatching { classLoader.loadClass(name).asSubclass(Task::class.java) }.getOrNull()
+  }
 
 /**
  * Makes IntelliJ IDEA warn that the files in [directory] are generated, and shouldn't be edited

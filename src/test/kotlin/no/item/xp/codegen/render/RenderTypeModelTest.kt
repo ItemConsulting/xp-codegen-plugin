@@ -107,13 +107,16 @@ class RenderTypeModelTest {
     assertEquals(
       //language=TypeScript
       """
+      #type OneOrMany<T> = Array<T> | T;
+      #export {};
+      #
       #export type _2Columns = {
       #  /**
       #   * Empty item set
       #   */
       #  emptyItemSet?: Record<string, never>;
       #
-      #  emptyItemSets: Array<Record<string, never>>;
+      #  emptyItemSets: OneOrMany<Record<string, never>>;
       #};
       #""".trimMargin("#"),
       result,
@@ -147,6 +150,9 @@ class RenderTypeModelTest {
     assertEquals(
       //language=TypeScript
       """
+      #type OneOrMany<T> = Array<T> | T;
+      #export {};
+      #
       #export type Sets = {
       #  /**
       #   * Contact
@@ -160,7 +166,7 @@ class RenderTypeModelTest {
       #    /**
       #     * Phone numbers
       #     */
-      #    phoneNumbers?: Array<{
+      #    phoneNumbers?: OneOrMany<{
       #      /**
       #       * Number
       #       */
@@ -187,8 +193,10 @@ class RenderTypeModelTest {
               true,
               false,
               false,
-              listOf(ObjectField("link", "Link", true, false, emptyList(), listOf("link"))),
+              listOf(ObjectField("link", "Link", false, false, emptyList(), listOf("link"))),
+              isSelectionRequired = true,
             ),
+            ObjectField("socialLinks", "Social links", true, true, listOf(StringField("url", "Url", false, false))),
           ),
         ),
         "./form-fragments",
@@ -197,6 +205,9 @@ class RenderTypeModelTest {
     assertEquals(
       //language=TypeScript
       """
+      #type OneOrMany<T> = Array<T> | T;
+      #export {};
+      #
       #export type SiteConfig = XP.SiteConfig;
       #
       #declare global {
@@ -220,8 +231,18 @@ class RenderTypeModelTest {
       #            /**
       #             * Link
       #             */
-      #            link: import("./form-fragments").Link;
+      #            link: import("./form-fragments/link").Link;
       #          };
+      #
+      #      /**
+      #       * Social links
+      #       */
+      #      socialLinks?: OneOrMany<{
+      #        /**
+      #         * Url
+      #         */
+      #        url: string;
+      #      }>;
       #    }
       #  }
       #}

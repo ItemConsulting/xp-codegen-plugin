@@ -30,10 +30,17 @@ This plugin can create types for:
  - APIs (`apis`)
 
 Descriptors in jars in the `include` configuration are also used, unless the project has a descriptor with the same
-path.
+path. If several jars have a descriptor with the same path, the one in the jar that comes first in the `include`
+configuration is used, and you get a warning that names the jars.
+
+The type names come from the descriptor names, e.g. `my-part` gets `MyPart`. If two descriptors of the same kind get the
+same type name, like `my-part` and `myPart`, the build fails and asks you to rename one of them. If both are in jars, the
+first one is exported from the index file, and you get a warning.
 
 Every descriptor is validated against the official JSON schemas for Enonic XP 8 (from `com.enonic.xp:core-jsonschema`),
-and the build fails if a descriptor is invalid.
+and the build fails if a descriptor is invalid. Problems in descriptors in jars can't be fixed in the project, so they
+are warnings: a descriptor that violates the schema still gets its type, and a descriptor with other problems (invalid
+YAML, duplicate field names, cyclic form fragments) is left out.
 
 ## Usage
 
@@ -44,29 +51,35 @@ plugins {
   id 'com.enonic.xp.app'
   id 'no.item.xp.codegen' version '3.0.0'
 }
+```
 
-jar {
-  // Add this before your TypeScript build task
-  dependsOn += generateTypeScript
-}
+The `generateTypeScript` task then runs automatically in every build, before:
 
-// Add dependency to npm tasks too
-tasks.register('npmBuild', NpmTask) {
-  dependsOn npmInstall, generateTypeScript
-  ...
+ - `processResources`, so `build`, `jar`, `deploy` and `enonic project build` always use up-to-date types
+ - tasks that run npm, npx, Node.js, Yarn, pnpm or Bun scripts with the
+   [node-gradle](https://github.com/node-gradle/gradle-node-plugin) plugin (e.g. a `npmBuild` task of type `NpmTask`),
+   so type checks and bundling see the current types. The tasks that install packages don't wait for it.
+
+You can also run it on its own with `./gradlew generateTypeScript`. It is up to date when no descriptor has changed.
+
+If a task runs TypeScript in another way, e.g. an `Exec` task, make it depend on the types yourself:
+
+```groovy
+tasks.named('typeCheck') {
+  dependsOn generateTypeScript
 }
 ```
 
 ## Setup of *tsconfig.json*
 
 The `initTsConfig` task runs before `generateTypeScript`, and makes sure that *src/main/resources/tsconfig.json* has the
-entries TypeScript needs to find the generated types. If the file has no `include`, it gets
-`"include": ["**/*", "../../../.xp-codegen/**/*.d.ts"]`, so the files TypeScript included before are still included.
+entries TypeScript needs to find the generated types. `include` gets `"**/*"`, which TypeScript uses when there is no
+`include`, so `.tsx` files are included too. An existing `"**/*.ts"` is accepted instead.
 If the file doesn't exist, it is created with those entries and a baseline for XP projects.
 
 ```json
 {
-  "include": ["**/*.ts", "../../../.xp-codegen/**/*.d.ts"],
+  "include": ["**/*", "../../../.xp-codegen/**/*.d.ts"],
   "exclude": ["**/*.d.ts", "assets/**/*.*"],
   "compilerOptions": {
     "target": "ES2015",
@@ -140,6 +153,81 @@ export type Article = {
 };
 ```
 
+### Repeated fields
+
+XP stores a single value as the value itself, not as an array with one value. A field that can have several values
+therefore accepts both: `Array<string> | string` for inputs, and `OneOrMany<...>` for item sets, option sets and form
+fragments. `OneOrMany` is declared at the top of the files that use it, so the object type is only written once.
+
+```typescript
+type OneOrMany<T> = Array<T> | T;
+export {};
+
+export type Article = {
+  /**
+   * Tags
+   */
+  tags?: Array<string> | string;
+
+  /**
+   * Links
+   */
+  links?: OneOrMany<{
+    /**
+     * Url
+     */
+    url?: string;
+  }>;
+};
+```
+
+Use a helper like `forceArray(value: T | Array<T> | undefined): Array<T>` to always get an array.
+
+### Option sets
+
+A single-select option set is a union with one object per option, where `_selected` tells you which option is
+selected. Only the selected options are stored, so in a multi-select option set the property of every option is
+optional, and `_selected` is a single string when only one option is selected. Unless `selection.min` is 1 or more, an
+option set can be stored with no option selected, as an empty object: a single-select option set then also accepts
+`Record<string, never>`, and the `_selected` of a multi-select option set is optional.
+
+```typescript
+export type Article = {
+  /**
+   * Link
+   */
+  link?:
+    | {
+        /**
+         * Selected
+         */
+        _selected: "internal";
+
+        /**
+         * Internal
+         */
+        internal: {
+          /**
+           * Content
+           */
+          content?: string;
+        };
+      }
+    | {
+        /**
+         * Selected
+         */
+        _selected: "none";
+
+        /**
+         * None
+         */
+        none: Record<string, never>;
+      }
+    | Record<string, never>;
+};
+```
+
 ### Configuration options
 
 The following configuration options can be used:
@@ -180,7 +268,10 @@ quote_type = single
 The plugin applies Gradle's `idea` plugin, and marks the output directory as a *generated sources root*. IntelliJ IDEA
 then warns that the changes will be lost if you try to edit one of the generated files.
 
-### Maps of descriptors
+### Index files and maps of descriptors
+
+Each kind of descriptor gets an index file that re-exports the types of all the descriptors of that kind, e.g.
+*.xp-codegen/cms/parts/index.d.ts* or *.xp-codegen/apis/index.d.ts*, so you can import them from one place.
 
 If the project has an `appName`, the index files of parts, pages, layouts and mixins export a map of the descriptors
 (`PartMap`, `PageMap`, `LayoutMap` and `MixinMap`), and the content types are added to the global

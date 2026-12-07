@@ -25,19 +25,6 @@ data class StringField(
   constructor(field: Field) : this(field.name, field.comment, field.isNullable, field.isArray)
 }
 
-// name?: string
-data class StringFieldWithValidation(
-  override val name: String,
-  override val comment: String?,
-  override val isNullable: Boolean,
-  override val isArray: Boolean,
-  val regexp: String?,
-  val maxLength: Int?,
-) : Field {
-  constructor(field: Field, regexp: String?, maxLength: Int? = null) :
-    this(field.name, field.comment, field.isNullable, field.isArray, regexp, maxLength)
-}
-
 // name?: number
 data class NumberField(
   override val name: String,
@@ -46,18 +33,6 @@ data class NumberField(
   override val isArray: Boolean,
 ) : Field {
   constructor(field: Field) : this(field.name, field.comment, field.isNullable, field.isArray)
-}
-
-// name?: number
-data class NumberFieldWithValidation(
-  override val name: String,
-  override val comment: String?,
-  override val isNullable: Boolean,
-  override val isArray: Boolean,
-  val min: Int?,
-  val max: Int?,
-) : Field {
-  constructor(field: Field, min: Int?, max: Int?) : this(field.name, field.comment, field.isNullable, field.isArray, min, max)
 }
 
 // name?: "a" | "b" | "c"
@@ -103,6 +78,11 @@ data class UnknownField(
   override val isArray: Boolean,
 ) : Field
 
+/**
+ * An option set. Only the selected options are stored, so the options of a multi-select option set are nullable.
+ * Unless [isSelectionRequired] (selection.min is 1 or more), an option set can be stored with no option selected,
+ * as an empty object.
+ */
 data class OptionSetField(
   override val name: String,
   override val comment: String?,
@@ -110,7 +90,8 @@ data class OptionSetField(
   override val isArray: Boolean,
   val isMultiSelect: Boolean,
   val optionList: List<ObjectField>,
+  val isSelectionRequired: Boolean = false,
 ) : Field {
-  constructor(field: Field, isMultiSelect: Boolean, optionList: List<ObjectField>) :
-    this(field.name, field.comment, field.isNullable, field.isArray, isMultiSelect, optionList)
+  constructor(field: Field, isMultiSelect: Boolean, optionList: List<ObjectField>, isSelectionRequired: Boolean) :
+    this(field.name, field.comment, field.isNullable, field.isArray, isMultiSelect, optionList, isSelectionRequired)
 }

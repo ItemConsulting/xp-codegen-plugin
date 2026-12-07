@@ -55,6 +55,40 @@ class ParseDuplicateFieldNameTest {
   }
 
   @Test
+  fun `fail if option set contains options with same name`() {
+    val result =
+      parseForm(
+        // language=YAML
+        """
+        form:
+          - type: "OptionSet"
+            name: "link"
+            selection:
+              min: 0
+              max: 0
+            options:
+              - name: "internal"
+                label: "Internal"
+              - name: "external"
+                label: "External"
+              - name: "internal"
+                label: "Internal again"
+        """,
+      )
+
+    assertEquals(DuplicateFieldNames(listOf("internal"), optionSet = "link"), result.leftOrNull())
+  }
+
+  @Test
+  fun `message for duplicate option names`() {
+    assertEquals(
+      "Duplicate option name \"internal\" in option set \"link\" in \"cms/content-types/article/article.yaml\". " +
+        "An option name can only be used once in the same option set.",
+      DuplicateFieldNames(listOf("internal"), optionSet = "link").withSource("cms/content-types/article/article.yaml").message,
+    )
+  }
+
+  @Test
   fun `allow same field name in different objects`() {
     val result =
       parseForm(

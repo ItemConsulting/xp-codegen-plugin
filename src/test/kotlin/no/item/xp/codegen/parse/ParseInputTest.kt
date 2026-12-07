@@ -3,9 +3,7 @@ package no.item.xp.codegen.parse
 import no.item.xp.codegen.input
 import no.item.xp.codegen.model.BooleanField
 import no.item.xp.codegen.model.NumberField
-import no.item.xp.codegen.model.NumberFieldWithValidation
 import no.item.xp.codegen.model.StringField
-import no.item.xp.codegen.model.StringFieldWithValidation
 import no.item.xp.codegen.model.UnionOfStringLiteralField
 import no.item.xp.codegen.model.UnknownField
 import org.junit.jupiter.api.DisplayName
@@ -118,7 +116,7 @@ class ParseInputTest {
     }
 
     @Test
-    fun `parse TextLine with regexp`() {
+    fun `ignore regexp of TextLine`() {
       val result =
         parseInput(
           input(
@@ -132,11 +130,11 @@ class ParseInputTest {
           ),
         )
 
-      assertEquals(StringFieldWithValidation("postalCode", "Postal code", true, false, "^\\d{4}$", null), result)
+      assertEquals(StringField("postalCode", "Postal code", true, false), result)
     }
 
     @Test
-    fun `parse TextArea with maxLength`() {
+    fun `ignore maxLength of TextArea`() {
       val result =
         parseInput(
           input(
@@ -150,7 +148,7 @@ class ParseInputTest {
           ),
         )
 
-      assertEquals(StringFieldWithValidation("intro", "Intro", true, false, null, 100), result)
+      assertEquals(StringField("intro", "Intro", true, false), result)
     }
 
     @Test
@@ -203,9 +201,9 @@ class ParseInputTest {
     }
 
     @Test
-    fun `parse Date, Time, DateTime and Instant with regexp`() {
-      mapOf("Date" to REGEX_DATE, "Time" to REGEX_TIME, "DateTime" to REGEX_DATETIME, "Instant" to REGEX_DATETIME)
-        .forEach { (type, regexp) ->
+    fun `parse Date, Time, DateTime and Instant as strings`() {
+      listOf("Date", "Time", "DateTime", "Instant")
+        .forEach { type ->
           val result =
             parseInput(
               input(
@@ -221,7 +219,7 @@ class ParseInputTest {
               ),
             )
 
-          assertEquals(StringFieldWithValidation("value", "Value", false, false, regexp, null), result, type)
+          assertEquals(StringField("value", "Value", false, false), result, type)
         }
     }
   }
@@ -351,7 +349,7 @@ class ParseInputTest {
     }
 
     @Test
-    fun `parse Double with min and max`() {
+    fun `ignore min and max of Double`() {
       val result =
         parseInput(
           input(
@@ -369,7 +367,7 @@ class ParseInputTest {
           ),
         )
 
-      assertEquals(NumberFieldWithValidation("rating", "Rating", false, true, 1, 5), result)
+      assertEquals(NumberField("rating", "Rating", false, true), result)
     }
   }
 

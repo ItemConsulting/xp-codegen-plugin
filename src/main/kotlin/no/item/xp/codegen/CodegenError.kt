@@ -20,9 +20,13 @@ data class SchemaViolation(
     get() = "\"$source\" is not a valid descriptor:\n${errors.joinToString("\n") { "  - $it" }}"
 }
 
+/**
+ * Field names used more than once in the same object, or option names used more than once in [optionSet]
+ */
 data class DuplicateFieldNames(
   val fieldNames: List<String>,
   val source: String? = null,
+  val optionSet: String? = null,
 ) : CodegenError {
   /**
    * Adds the file the duplicates was found in, unless it has already been added by a more specific caller
@@ -31,12 +35,30 @@ data class DuplicateFieldNames(
 
   override val message: String
     get() {
-      val label = if (fieldNames.size == 1) "Duplicate field name" else "Duplicate field names"
       val names = fieldNames.joinToString(", ") { "\"$it\"" }
       val location = source?.let { " in \"$it\"" } ?: ""
 
-      return "$label $names$location. A field name can only be used once in the same object."
+      return if (optionSet == null) {
+        val label = if (fieldNames.size == 1) "Duplicate field name" else "Duplicate field names"
+        "$label $names$location. A field name can only be used once in the same object."
+      } else {
+        val label = if (fieldNames.size == 1) "Duplicate option name" else "Duplicate option names"
+        "$label $names in option set \"$optionSet\"$location. An option name can only be used once in the same option set."
+      }
     }
+}
+
+/**
+ * Descriptors of the same kind whose names give the same type name, e.g. "my-part" and "myPart"
+ */
+data class DuplicateTypeNames(
+  val typeName: String,
+  val sources: List<String>,
+) : CodegenError {
+  override val message: String
+    get() =
+      "Descriptors ${sources.joinToString(" and ") { "\"$it\"" }} both get the type name \"$typeName\". " +
+        "Rename one of them."
 }
 
 data class CyclicFormFragments(

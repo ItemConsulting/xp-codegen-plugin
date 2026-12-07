@@ -1,6 +1,9 @@
+type OneOrMany<T> = Array<T> | T;
+export {};
+
 export type LinkList = {
   /**
    * Links
    */
-  links?: Array<import("..").Link>;
+  links?: OneOrMany<import("../link").Link>;
 };

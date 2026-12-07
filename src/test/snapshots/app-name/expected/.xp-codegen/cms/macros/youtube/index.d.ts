@@ -2,7 +2,7 @@ export type Youtube = {
   /**
    * Url
    */
-  url: string;
+  url?: string;
 
   /**
    * Width
@@ -12,7 +12,7 @@ export type Youtube = {
   /**
    * Autoplay
    */
-  autoplay: string;
+  autoplay?: string;
 
   /**
    * Size

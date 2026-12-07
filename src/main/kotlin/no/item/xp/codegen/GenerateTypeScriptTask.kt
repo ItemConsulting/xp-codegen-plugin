@@ -85,7 +85,7 @@ abstract class GenerateTypeScriptTask : DefaultTask() {
       }
     }
 
-    val sources = collectDescriptorSources(resourceFiles, includedJars.files)
+    val (sources, sourceWarnings) = collectDescriptorSources(resourceFiles, includedJars.files)
     val settings = GenerationSettings(appName.orNull, declareGlobals.get(), failOnSchemaViolations.get())
 
     val generation =
@@ -94,7 +94,7 @@ abstract class GenerateTypeScriptTask : DefaultTask() {
         { it },
       )
 
-    generation.warnings.forEach { logger.warn(it) }
+    (sourceWarnings + generation.warnings).forEach { logger.warn(it) }
 
     deleteGeneratedFiles(outputDir)
 

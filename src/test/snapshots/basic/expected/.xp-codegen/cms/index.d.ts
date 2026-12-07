@@ -21,7 +21,7 @@ declare global {
             /**
              * Link
              */
-            link: import("./form-fragments").Link;
+            link: import("./form-fragments/link").Link;
           };
     }
   }

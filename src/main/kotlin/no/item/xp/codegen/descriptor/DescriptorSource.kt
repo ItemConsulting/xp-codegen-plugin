@@ -37,14 +37,23 @@ data class JarDescriptorSource(
 }
 
 /**
+ * The descriptors to generate types for, and warnings about descriptors that were left out
+ */
+data class DescriptorSources(
+  val sources: List<DescriptorSource>,
+  val warnings: List<String> = emptyList(),
+)
+
+/**
  * Returns the descriptors in [resourceFiles] (relative path to file) and [jars], sorted by path. A descriptor in the
  * project replaces a descriptor with the same path in a jar. If several jars have a descriptor with the same path, the
- * descriptor in the first of them is used, like on a classpath.
+ * descriptor in the first of them is used, like on a classpath, with a warning, since the order of the jars is hard to
+ * see.
  */
 fun collectDescriptorSources(
   resourceFiles: Map<String, File>,
   jars: Collection<File>,
-): List<DescriptorSource> {
+): DescriptorSources {
   val fileSources =
     resourceFiles.mapNotNull { (path, file) ->
       DescriptorKind.of(path)?.let { FileDescriptorSource(path, it, file) }
@@ -68,7 +77,18 @@ fun collectDescriptorSources(
             .toList()
         }
       }.filterNot { it.relativePath.substringBeforeLast('.') in localPaths }
-      .distinctBy { it.relativePath.substringBeforeLast('.') }
+      .groupBy { it.relativePath.substringBeforeLast('.') }
+      .values
 
-  return (fileSources + jarSources).sortedBy { it.relativePath }
+  val warnings =
+    jarSources
+      .filter { candidates -> candidates.distinctBy { it.jar }.size > 1 }
+      .map { candidates ->
+        val used = candidates.first()
+        val jarNames = candidates.map { it.jar.name }.distinct().joinToString(", ")
+        "\"${used.relativePath.substringBeforeLast('.')}\" is in several included jars ($jarNames). " +
+          "The one in ${used.jar.name} is used, because it comes first in the include configuration."
+      }
+
+  return DescriptorSources((fileSources + jarSources.map { it.first() }).sortedBy { it.relativePath }, warnings)
 }

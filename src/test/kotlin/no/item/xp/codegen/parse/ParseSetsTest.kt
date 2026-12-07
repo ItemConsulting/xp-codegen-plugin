@@ -210,15 +210,16 @@ class ParseSetsTest {
           false,
           false,
           listOf(
-            ObjectField("no", "No", true, false, listOf()),
+            ObjectField("no", "No", false, false, listOf()),
             ObjectField(
               "yes",
               "Yes",
-              true,
+              false,
               false,
               listOf(StringField("articleList", "Select articles for the list", true, true)),
             ),
           ),
+          isSelectionRequired = true,
         ),
         result.getOrNull(),
       )
@@ -255,7 +256,7 @@ class ParseSetsTest {
     }
 
     @Test
-    fun `parse OptionSet without selection as single select`() {
+    fun `parse OptionSet without selection as single select without a required selection`() {
       val result =
         parseOptionSet(
           optionSet(
@@ -279,7 +280,8 @@ class ParseSetsTest {
           true,
           false,
           false,
-          listOf(ObjectField("first", "First", true, false, emptyList())),
+          listOf(ObjectField("first", "First", false, false, emptyList())),
+          isSelectionRequired = false,
         ),
         result.getOrNull(),
       )

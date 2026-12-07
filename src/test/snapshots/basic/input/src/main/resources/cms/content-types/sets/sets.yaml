@@ -62,6 +62,15 @@ form:
             label: "Text"
 
   - type: "OptionSet"
+    name: "optionalSingleSelect"
+    label: "Optional single select"
+    options:
+      - name: "yes"
+        label: "Yes"
+      - name: "no"
+        label: "No"
+
+  - type: "OptionSet"
     name: "multiSelect"
     label: "Multi select"
     selection:

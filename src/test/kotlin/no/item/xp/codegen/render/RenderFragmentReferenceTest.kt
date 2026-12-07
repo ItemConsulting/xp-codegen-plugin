@@ -12,9 +12,11 @@ class RenderFragmentReferenceTest {
 
   private val options =
     listOf(
-      ObjectField("none", "None", true, false, emptyList()),
-      ObjectField("internal", "Internal", true, false, fragmentFields, listOf("link-internal")),
+      ObjectField("none", "None", false, false, emptyList()),
+      ObjectField("internal", "Internal", false, false, fragmentFields, listOf("link-internal")),
     )
+
+  private val multiSelectOptions = options.map { it.copy(isNullable = true) }
 
   @Test
   fun `render item set with only a form fragment`() {
@@ -33,16 +35,19 @@ class RenderFragmentReferenceTest {
     assertEquals(
       //language=TypeScript
       """
+      #type OneOrMany<T> = Array<T> | T;
+      #export {};
+      #
       #export type MyType = {
       #  /**
       #   * Links
       #   */
-      #  links?: Array<import("../../form-fragments").Link>;
+      #  links?: OneOrMany<import("../../form-fragments/link").Link>;
       #
       #  /**
       #   * Main link
       #   */
-      #  mainLink: import("../../form-fragments").Link;
+      #  mainLink: import("../../form-fragments/link").Link;
       #};
       #""".trimMargin("#"),
       result,
@@ -66,16 +71,19 @@ class RenderFragmentReferenceTest {
     assertEquals(
       //language=TypeScript
       """
+      #type OneOrMany<T> = Array<T> | T;
+      #export {};
+      #
       #export type MyType = {
       #  /**
       #   * Blocks
       #   */
-      #  blocks?: Array<import("../../form-fragments").BlocksAccordion & import("../../form-fragments")._BlocksColor>;
+      #  blocks?: OneOrMany<import("../../form-fragments/blocks-accordion").BlocksAccordion & import("../../form-fragments/_blocks-color")._BlocksColor>;
       #
       #  /**
       #   * Block
       #   */
-      #  block: import("../../form-fragments").BlocksAccordion & import("../../form-fragments")._BlocksColor;
+      #  block: import("../../form-fragments/blocks-accordion").BlocksAccordion & import("../../form-fragments/_blocks-color")._BlocksColor;
       #};
       #""".trimMargin("#"),
       result,
@@ -86,7 +94,7 @@ class RenderFragmentReferenceTest {
   fun `render option set with an option with only a form fragment`() {
     val result =
       renderTypeModel(
-        TypeModel("my-type", listOf(OptionSetField("myLink", "Link", false, false, false, options))),
+        TypeModel("my-type", listOf(OptionSetField("myLink", "Link", false, false, false, options, isSelectionRequired = true))),
         "../../form-fragments",
       )
 
@@ -107,7 +115,7 @@ class RenderFragmentReferenceTest {
       #        /**
       #         * None
       #         */
-      #        none: Record<string, unknown>;
+      #        none: Record<string, never>;
       #      }
       #    | {
       #        /**
@@ -118,7 +126,7 @@ class RenderFragmentReferenceTest {
       #        /**
       #         * Internal
       #         */
-      #        internal: import("../../form-fragments").LinkInternal;
+      #        internal: import("../../form-fragments/link-internal").LinkInternal;
       #      };
       #};
       #""".trimMargin("#"),
@@ -130,7 +138,10 @@ class RenderFragmentReferenceTest {
   fun `render multiselect option set with an option with only a form fragment`() {
     val result =
       renderTypeModel(
-        TypeModel("my-type", listOf(OptionSetField("myLinks", "Links", false, false, true, options))),
+        TypeModel(
+          "my-type",
+          listOf(OptionSetField("myLinks", "Links", false, false, true, multiSelectOptions, isSelectionRequired = true)),
+        ),
         "..",
       )
 
@@ -145,17 +156,17 @@ class RenderFragmentReferenceTest {
       #    /**
       #     * Selected
       #     */
-      #    _selected: Array<"none" | "internal">;
+      #    _selected: Array<"none" | "internal"> | "none" | "internal";
       #
       #    /**
       #     * None
       #     */
-      #    none: Record<string, unknown>;
+      #    none?: Record<string, never>;
       #
       #    /**
       #     * Internal
       #     */
-      #    internal: import("..").LinkInternal;
+      #    internal?: import("../link-internal").LinkInternal;
       #  };
       #};
       #""".trimMargin("#"),

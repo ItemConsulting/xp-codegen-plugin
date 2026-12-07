@@ -45,18 +45,20 @@ fun parseFields(
       }
 
     // Fields from form fragments and field sets are added to the same object, so their names can collide
-    val duplicateFieldNames =
-      fields
-        .groupingBy { it.name }
-        .eachCount()
-        .filterValues { it > 1 }
-        .keys
-        .toList()
+    val duplicateFieldNames = findDuplicates(fields.map { it.name })
 
     ensure(duplicateFieldNames.isEmpty()) { DuplicateFieldNames(duplicateFieldNames) }
 
     fields
   }
+
+private fun findDuplicates(names: List<String>): List<String> =
+  names
+    .groupingBy { it }
+    .eachCount()
+    .filterValues { it > 1 }
+    .keys
+    .toList()
 
 fun parseUnknownField(
   name: String?,
@@ -93,13 +95,17 @@ fun parseOptionSet(
 ): Either<DuplicateFieldNames, OptionSetField?> =
   either {
     parseUnknownField(optionSet.name, optionSet.label, optionSet.occurrences)?.let { field ->
+      // XP defaults to selection min 0 and max 1
+      val isMultiSelect = optionSet.selection.max?.let { it != 1 } ?: false
+      val isSelectionRequired = (optionSet.selection.min ?: 0) >= 1
       val options =
         optionSet.options.mapNotNull { option ->
           option.name?.let { name ->
             ObjectField(
               name = name,
               comment = option.label,
-              isNullable = true,
+              // Only the selected options are stored. In a single-select option set the selected option is always there.
+              isNullable = isMultiSelect,
               isArray = false,
               fields = parseFields(option.items, fragments).bind(),
               fragmentNames = findOnlyFragmentNames(option.items, fragments),
@@ -107,7 +113,11 @@ fun parseOptionSet(
           }
         }
 
-      OptionSetField(field, optionSet.selection.max?.let { it != 1 } ?: false, options)
+      // The options become properties of the same object in a multi-select option set, and "_selected" values
+      val duplicateOptionNames = findDuplicates(options.map { it.name })
+      ensure(duplicateOptionNames.isEmpty()) { DuplicateFieldNames(duplicateOptionNames, optionSet = field.name) }
+
+      OptionSetField(field, isMultiSelect, options, isSelectionRequired)
     }
   }
 

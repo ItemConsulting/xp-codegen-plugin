@@ -27,7 +27,7 @@ export type Article = {
 				/**
 				 * Wide
 				 */
-				wide: Record<string, unknown>;
+				wide: Record<string, never>;
 			}
 		| {
 				/**

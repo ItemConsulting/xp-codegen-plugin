@@ -1,10 +1,22 @@
 package no.item.xp.codegen.render
 
 /**
+ * The descriptors of an index file. The types of [notExported] aren't exported, because their type names are taken by
+ * other descriptors. They are still in the maps, as imports.
+ */
+data class IndexNames(
+  val names: List<String>,
+  val notExported: Set<String> = emptySet(),
+) {
+  // E.g. "ArticleView", or 'import("./articleView").ArticleView' if it isn't exported
+  fun typeReference(name: String): String = if (name in notExported) "import(\"./$name\").${getTypeName(name)}" else getTypeName(name)
+}
+
+/**
  * Renders an index file that exports the types of all the descriptors in a directory
  */
 fun renderIndex(
-  names: List<String>,
+  names: IndexNames,
   indentUnit: String = DEFAULT_INDENT_UNIT,
 ): String = CodeWriter(indentUnit).apply { exports(names) }.toString()
 
@@ -12,7 +24,7 @@ fun renderIndex(
  * Renders the index file for content types, which adds the content types to the global "XP.ContentTypes"
  */
 fun renderContentTypeIndex(
-  names: List<String>,
+  names: IndexNames,
   appName: String?,
   indentUnit: String = DEFAULT_INDENT_UNIT,
 ): String =
@@ -37,7 +49,7 @@ fun renderContentTypeIndex(
  * added to the global interface [globalInterfaceName] if [declareGlobals] is true.
  */
 fun renderComponentIndex(
-  names: List<String>,
+  names: IndexNames,
   appName: String?,
   mapName: String,
   globalInterfaceName: String,
@@ -69,7 +81,7 @@ fun renderComponentIndex(
  * Renders the index file for mixins. The mixins are grouped by application, like in "Content.x".
  */
 fun renderMixinIndex(
-  names: List<String>,
+  names: IndexNames,
   appName: String?,
   declareGlobals: Boolean,
   indentUnit: String = DEFAULT_INDENT_UNIT,
@@ -95,24 +107,24 @@ fun renderMixinIndex(
       }
     }.toString()
 
-private fun CodeWriter.exports(names: List<String>) {
-  names.forEach { name ->
+private fun CodeWriter.exports(names: IndexNames) {
+  names.names.filterNot { it in names.notExported }.forEach { name ->
     line("export type ${getTypeName(name)} = import(\"./$name\").${getTypeName(name)};")
   }
 }
 
 private fun CodeWriter.descriptorEntries(
-  names: List<String>,
+  names: IndexNames,
   appName: String,
 ) {
-  names.forEach { name -> line("${stringLiteral("$appName:$name")}: ${getTypeName(name)};") }
+  names.names.forEach { name -> line("${stringLiteral("$appName:$name")}: ${names.typeReference(name)};") }
 }
 
 private fun CodeWriter.mixinEntries(
-  names: List<String>,
+  names: IndexNames,
   appName: String,
 ) {
   block("${stringLiteral(appName.replace('.', '-'))}?: {", "};") {
-    names.forEach { name -> line("${escapeName(name)}?: ${getTypeName(name)};") }
+    names.names.forEach { name -> line("${escapeName(name)}?: ${names.typeReference(name)};") }
   }
 }

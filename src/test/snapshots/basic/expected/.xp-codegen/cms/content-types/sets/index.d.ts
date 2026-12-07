@@ -1,3 +1,6 @@
+type OneOrMany<T> = Array<T> | T;
+export {};
+
 export type Sets = {
   /**
    * Field set title
@@ -16,7 +19,7 @@ export type Sets = {
     /**
      * Phone numbers
      */
-    phoneNumbers?: Array<{
+    phoneNumbers?: OneOrMany<{
       /**
        * Number
        */
@@ -42,7 +45,7 @@ export type Sets = {
         /**
          * None
          */
-        none: Record<string, unknown>;
+        none: Record<string, never>;
       }
     | {
         /**
@@ -62,23 +65,51 @@ export type Sets = {
       };
 
   /**
+   * Optional single select
+   */
+  optionalSingleSelect?:
+    | {
+        /**
+         * Selected
+         */
+        _selected: "yes";
+
+        /**
+         * Yes
+         */
+        yes: Record<string, never>;
+      }
+    | {
+        /**
+         * Selected
+         */
+        _selected: "no";
+
+        /**
+         * No
+         */
+        no: Record<string, never>;
+      }
+    | Record<string, never>;
+
+  /**
    * Multi select
    */
   multiSelect?: {
     /**
      * Selected
      */
-    _selected: Array<"first" | "second">;
+    _selected?: Array<"first" | "second"> | "first" | "second";
 
     /**
      * First
      */
-    first: Record<string, unknown>;
+    first?: Record<string, never>;
 
     /**
      * Second
      */
-    second: {
+    second?: {
       /**
        * Count
        */
@@ -89,7 +120,7 @@ export type Sets = {
   /**
    * Option set array
    */
-  optionSetArray?: Array<
+  optionSetArray?: OneOrMany<
     | {
         /**
          * Selected
@@ -113,7 +144,7 @@ export type Sets = {
                 /**
                  * A
                  */
-                a: Record<string, unknown>;
+                a: Record<string, never>;
               };
         };
       }

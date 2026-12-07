@@ -21,7 +21,12 @@ fun getTypeName(name: String): String {
       .joinToString("") { part -> part.replaceFirstChar { it.titlecase(Locale.ROOT) } }
 }
 
-fun escapeName(name: String): String = if (name.contains('-')) stringLiteral(name) else name
+private val IDENTIFIER = Regex("^[A-Za-z_$][A-Za-z0-9_$]*$")
+
+/**
+ * Returns [name] as a property name: as it is if it is a valid identifier, otherwise as a string literal
+ */
+fun escapeName(name: String): String = if (IDENTIFIER.matches(name)) name else stringLiteral(name)
 
 /**
  * Returns [value] as a double-quoted TypeScript string literal, with the characters that need it escaped. Every string

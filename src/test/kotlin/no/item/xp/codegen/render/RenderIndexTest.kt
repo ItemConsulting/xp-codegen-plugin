@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 class RenderIndexTest {
   @Test
   fun `render content type index with app name`() {
-    val result = renderContentTypeIndex(listOf("article", "jar-article"), "com.example")
+    val result = renderContentTypeIndex(IndexNames(listOf("article", "jar-article")), "com.example")
 
     assertEquals(
       //language=TypeScript
@@ -29,14 +29,14 @@ class RenderIndexTest {
 
   @Test
   fun `render content type index without app name`() {
-    val result = renderContentTypeIndex(listOf("article"), null)
+    val result = renderContentTypeIndex(IndexNames(listOf("article")), null)
 
     assertEquals("export type Article = import(\"./article\").Article;\n", result)
   }
 
   @Test
   fun `render component index with app name`() {
-    val result = renderComponentIndex(listOf("article-view"), "com.example", "PartMap", "XpPartMap", false)
+    val result = renderComponentIndex(IndexNames(listOf("article-view")), "com.example", "PartMap", "XpPartMap", false)
 
     assertEquals(
       //language=TypeScript
@@ -53,7 +53,7 @@ class RenderIndexTest {
 
   @Test
   fun `render component index with global declarations`() {
-    val result = renderComponentIndex(listOf("default"), "com.example", "PageMap", "XpPageMap", true)
+    val result = renderComponentIndex(IndexNames(listOf("default")), "com.example", "PageMap", "XpPageMap", true)
 
     assertEquals(
       //language=TypeScript
@@ -76,14 +76,14 @@ class RenderIndexTest {
 
   @Test
   fun `render component index without app name`() {
-    val result = renderComponentIndex(listOf("default"), null, "PageMap", "XpPageMap", true)
+    val result = renderComponentIndex(IndexNames(listOf("default")), null, "PageMap", "XpPageMap", true)
 
     assertEquals("export type Default = import(\"./default\").Default;\n", result)
   }
 
   @Test
   fun `render mixin index with global declarations`() {
-    val result = renderMixinIndex(listOf("menu-item", "seo"), "no.item.example", true)
+    val result = renderMixinIndex(IndexNames(listOf("menu-item", "seo")), "no.item.example", true)
 
     assertEquals(
       //language=TypeScript
@@ -113,10 +113,30 @@ class RenderIndexTest {
 
   @Test
   fun `render index with tabs`() {
-    val result = renderComponentIndex(listOf("default"), "app", "PageMap", "XpPageMap", false, "\t")
+    val result = renderComponentIndex(IndexNames(listOf("default")), "app", "PageMap", "XpPageMap", false, "\t")
 
     assertEquals(
       "export type Default = import(\"./default\").Default;\n\nexport type PageMap = {\n\t\"app:default\": Default;\n};\n",
+      result,
+    )
+  }
+
+  @Test
+  fun `leave names that aren't exported out of the exports, and import them in the maps`() {
+    val result = renderMixinIndex(IndexNames(listOf("my-mixin", "myMixin"), setOf("myMixin")), "app", false)
+
+    assertEquals(
+      """
+      |export type MyMixin = import("./my-mixin").MyMixin;
+      |
+      |export type MixinMap = {
+      |  "app"?: {
+      |    "my-mixin"?: MyMixin;
+      |    myMixin?: import("./myMixin").MyMixin;
+      |  };
+      |};
+      |
+      """.trimMargin(),
       result,
     )
   }

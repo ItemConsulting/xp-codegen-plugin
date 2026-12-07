@@ -1,3 +1,6 @@
+type OneOrMany<T> = Array<T> | T;
+export {};
+
 export type FragmentUsage = {
   /**
    * Title
@@ -27,12 +30,12 @@ export type FragmentUsage = {
   /**
    * Links
    */
-  links?: Array<import("../../form-fragments").Link>;
+  links?: OneOrMany<import("../../form-fragments/link").Link>;
 
   /**
    * Link with list
    */
-  linkWithList?: import("../../form-fragments").Link & import("../../form-fragments").LinkList;
+  linkWithList?: import("../../form-fragments/link").Link & import("../../form-fragments/link-list").LinkList;
 
   /**
    * Titled link
@@ -72,7 +75,7 @@ export type FragmentUsage = {
         /**
          * Internal
          */
-        internal: import("../../form-fragments").Link;
+        internal: import("../../form-fragments/link").Link;
       }
     | {
         /**
@@ -83,7 +86,7 @@ export type FragmentUsage = {
         /**
          * List
          */
-        list: import("../../form-fragments").LinkList;
+        list: import("../../form-fragments/link-list").LinkList;
       };
 
   /**
@@ -93,11 +96,11 @@ export type FragmentUsage = {
     /**
      * Selected
      */
-    _selected: Array<"internal">;
+    _selected?: Array<"internal"> | "internal";
 
     /**
      * Internal
      */
-    internal: import("../../form-fragments").Link;
+    internal?: import("../../form-fragments/link").Link;
   };
 };

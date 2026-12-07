@@ -199,9 +199,10 @@ class ParseSetWithFragmentTest {
         false,
         false,
         listOf(
-          ObjectField("none", "None", true, false, emptyList()),
-          ObjectField("internal", "Internal", true, false, listOf(urlField), listOf("link")),
+          ObjectField("none", "None", false, false, emptyList()),
+          ObjectField("internal", "Internal", false, false, listOf(urlField), listOf("link")),
         ),
+        isSelectionRequired = true,
       ),
       result.getOrNull(),
     )

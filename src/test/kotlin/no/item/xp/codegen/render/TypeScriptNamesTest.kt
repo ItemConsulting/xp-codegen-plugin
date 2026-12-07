@@ -26,6 +26,15 @@ class TypeScriptNamesTest {
   }
 
   @Test
+  fun `escape names that are not identifiers`() {
+    assertEquals("\"2columns\"", escapeName("2columns"))
+    assertEquals("\"my.field\"", escapeName("my.field"))
+    assertEquals("\"my field\"", escapeName("my field"))
+    assertEquals("\"æøå\"", escapeName("æøå"))
+    assertEquals("_\$field2", escapeName("_\$field2"))
+  }
+
+  @Test
   fun `create a union of string literals`() {
     assertEquals(""""option1" | "option2" | "option3"""", joinOptionList(listOf("option1", "option2", "option3")))
   }

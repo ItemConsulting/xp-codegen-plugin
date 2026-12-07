@@ -9,11 +9,11 @@ import java.nio.file.Path
 sealed interface Required
 
 /**
- * An array that must contain these strings. If the array is missing, it is created with [whenCreated].
+ * An array that must contain these strings. A string is also there if one of its [alternatives] is.
  */
 data class RequiredStrings(
   val values: List<String>,
-  val whenCreated: List<String> = values,
+  val alternatives: Map<String, List<String>> = emptyMap(),
 ) : Required
 
 /**
@@ -37,9 +37,7 @@ data class RequiredObject(
 fun tsConfigRequirements(outputPath: String): RequiredObject =
   RequiredObject(
     listOf(
-      // Without "include", TypeScript includes "**/*". A created "include" keeps that, so ".tsx", ".mts" and ".cts"
-      // files stay in the project.
-      "include" to includeStrings(outputPath).copy(whenCreated = listOf("**/*", "$outputPath/**/*.d.ts")),
+      "include" to includeStrings(outputPath),
       "compilerOptions" to
         RequiredObject(
           listOf(
@@ -84,7 +82,10 @@ fun tsConfigBaseline(
     ),
   )
 
-private fun includeStrings(outputPath: String) = RequiredStrings(listOf("**/*.ts", "$outputPath/**/*.d.ts"))
+// Without "include", TypeScript includes "**/*", so ".tsx", ".mts" and ".cts" files are included too. Earlier versions
+// of the plugin added "**/*.ts", which is left as it is.
+private fun includeStrings(outputPath: String) =
+  RequiredStrings(listOf("**/*", "$outputPath/**/*.d.ts"), alternatives = mapOf("**/*" to listOf("**/*.ts")))
 
 private fun rootDirsStrings(outputPath: String) = RequiredStrings(listOf(".", outputPath))
 
@@ -258,7 +259,8 @@ private class TsConfigEditor(
             .filterIsInstance<JsonString>()
             .map { it.value }
             .toSet()
-        val missing = required.values.distinct().filter { it !in existing }
+        val missing =
+          required.values.distinct().filter { it !in existing && required.alternatives[it].orEmpty().none(existing::contains) }
         if (missing.isNotEmpty()) {
           insert(
             value.start,
@@ -367,7 +369,7 @@ private class TsConfigEditor(
   ): String =
     when (value) {
       is RequiredStrings -> {
-        value.whenCreated.joinToString(", ", "[", "]") { quote(it) }
+        value.values.joinToString(", ", "[", "]") { quote(it) }
       }
 
       is RequiredLiteral -> {

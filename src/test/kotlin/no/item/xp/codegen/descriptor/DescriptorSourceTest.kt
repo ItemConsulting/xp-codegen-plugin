@@ -21,7 +21,7 @@ class DescriptorSourceTest {
         JarDescriptorSource("cms/content-types/article/article.yaml", DescriptorKind.CONTENT_TYPE, first),
         JarDescriptorSource("cms/content-types/event/event.yaml", DescriptorKind.CONTENT_TYPE, second),
       ),
-      collectDescriptorSources(emptyMap(), listOf(first, second)),
+      collectDescriptorSources(emptyMap(), listOf(first, second)).sources,
     )
   }
 
@@ -30,16 +30,26 @@ class DescriptorSourceTest {
     val first = createJar("first.jar", "cms/content-types/article/article.yaml" to "title: \"First\"")
     val second = createJar("second.jar", "cms/content-types/article/article.yml" to "title: \"Second\"")
 
-    val sources = collectDescriptorSources(emptyMap(), listOf(first, second))
+    val (sources, warnings) = collectDescriptorSources(emptyMap(), listOf(first, second))
 
     assertEquals(listOf("title: \"First\""), sources.map { it.readText() })
+    assertEquals(
+      listOf(
+        "\"cms/content-types/article/article\" is in several included jars (first.jar, second.jar). " +
+          "The one in first.jar is used, because it comes first in the include configuration.",
+      ),
+      warnings,
+    )
   }
 
   @Test
   fun `only read a jar once`() {
     val jar = createJar("core.jar", "cms/content-types/article/article.yaml" to "title: \"Article\"")
 
-    assertEquals(1, collectDescriptorSources(emptyMap(), listOf(jar, File(tempDir, "./core.jar"))).size)
+    val (sources, warnings) = collectDescriptorSources(emptyMap(), listOf(jar, File(tempDir, "./core.jar")))
+
+    assertEquals(1, sources.size)
+    assertEquals(emptyList(), warnings)
   }
 
   @Test
@@ -48,7 +58,8 @@ class DescriptorSourceTest {
     val file = File(tempDir, "article.yaml").apply { writeText("title: \"Project\"") }
 
     assertEquals(
-      listOf(FileDescriptorSource("cms/content-types/article/article.yaml", DescriptorKind.CONTENT_TYPE, file)),
+      // No warning, since the project is meant to override the jar
+      DescriptorSources(listOf(FileDescriptorSource("cms/content-types/article/article.yaml", DescriptorKind.CONTENT_TYPE, file))),
       collectDescriptorSources(mapOf("cms/content-types/article/article.yaml" to file), listOf(jar)),
     )
   }
